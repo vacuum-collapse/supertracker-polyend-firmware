@@ -1,7 +1,7 @@
 # Polyend Tracker as a controller for SuperTracker
 
-Turn a Polyend Tracker into the hands-on controller for [SuperTracker](https://github.com/vacuum-collapse/supertracker),
-a tracker DAW for Mac and Linux. The song, the sound and your plug-ins live on the computer; you write and mix
+This firmware makes a Polyend Tracker the controller for [SuperTracker](https://github.com/vacuum-collapse/supertracker),
+a tracker DAW for Mac and Linux. The song, the sound and your plug-ins are on the computer. You write and mix
 on the Tracker, with its screen, pads, jog wheel and keys.
 
 ![The Tracker showing every track of a song at once](docs/stc/tracker-all-tracks.jpg)
@@ -12,13 +12,13 @@ on the Tracker, with its screen, pads, jog wheel and keys.
 
 | | |
 |---|---|
-| ![Pattern editor](docs/stc/pattern.png)<br>**The pattern editor you know.** Same keys, same step entry from the pads. Edits are instant on the device. | ![All tracks](docs/stc/all-tracks.png)<br>**Every track at once.** A new overview with up to 32 tracks side by side. Hold Pattern and press a column key. |
-| ![Sample browser](docs/stc/browser-samples.png)<br>**Your whole sample library,** with preview, on the Sample Loader screen. | ![Plug-in browser](docs/stc/browser-plugins.png)<br>**Load plug-ins from the Tracker:** VST3, Audio Unit and CLAP instruments and effects. |
-| ![NKS presets](docs/stc/browser-nks.png)<br>**Browse NKS presets** by product and load them on a track. | ![Plug-in parameters](docs/stc/plugin-parameters.png)<br>**Plug-in parameters on the screen keys** and the jog wheel. |
-| ![Track chain](docs/stc/track-chain.png)<br>**The track's chain:** instrument and effects, one page each. | ![Mixer](docs/stc/mixer.png)<br>**Mixer with live meters,** plus Song, Master and Config screens. |
+| ![Pattern editor](docs/stc/pattern.png)<br>The pattern editor, with the keys you know and step entry from the pads. Edits are instant on the device. | ![All tracks](docs/stc/all-tracks.png)<br>A new overview shows up to 32 tracks side by side. Hold Pattern and press a column key. |
+| ![Sample browser](docs/stc/browser-samples.png)<br>Your whole sample library, with preview, on the Sample Loader screen. | ![Plug-in browser](docs/stc/browser-plugins.png)<br>Load VST3, Audio Unit and CLAP instruments and effects from the Tracker. |
+| ![NKS presets](docs/stc/browser-nks.png)<br>Browse NKS presets by product and load them on a track. | ![Plug-in parameters](docs/stc/plugin-parameters.png)<br>Plug-in parameters are on the screen keys and the jog wheel. |
+| ![Track chain](docs/stc/track-chain.png)<br>A track's chain of instrument and effects, one page each. | ![Mixer](docs/stc/mixer.png)<br>The mixer has live meters. There are Song, Master and Config screens too. |
 
-Also: play, stop, record and tempo from the Tracker, the song arranger on the Song screen, and firmware updates
-sent over USB from SuperTracker.
+You can also play, stop, record and set the tempo from the Tracker, use the song arranger on the Song screen,
+and send firmware updates over USB from SuperTracker.
 
 ## Which Tracker
 
@@ -26,11 +26,11 @@ sent over USB from SuperTracker.
 |---|---|
 | **Original Polyend Tracker** | The one we use every day. |
 | **Tracker+** | Tested in an emulator only, **never on real hardware**. |
-| **Tracker Mini** | Experimental. Tested in an emulator only, **never on real hardware**. No pads or jog wheel, so some keys stand in ([key table](#tracker-mini-keys)). |
+| **Tracker Mini** | Experimental. Tested in an emulator only, **never on real hardware**. It has no pads or jog wheel, so other keys stand in for them ([key table](#tracker-mini-keys)). |
 
 If you try the Tracker+ or Mini build, first put a stock firmware file for your device on the SD card so you can
-go back ([recovery](#going-back-to-the-stock-or-community-edition-firmware)). Reports from real devices, good or
-bad, are very welcome: open an issue.
+go back ([recovery](#going-back-to-the-stock-or-community-edition-firmware)). Then please open an issue and tell
+us how it went on the real device, good or bad.
 
 ## Install
 
@@ -42,17 +42,17 @@ bad, are very welcome: open an issue.
    [SuperTracker](https://github.com/vacuum-collapse/supertracker) (0.2.1 or later) and tick
    **Use a Polyend Tracker as controller** in its Settings.
 
-Later updates can be sent over USB from SuperTracker. Keep a stock firmware file on the card: going back takes a
+Later updates can be sent over USB from SuperTracker. Keep a stock firmware file on the card. Going back takes a
 minute ([how](#going-back-to-the-stock-or-community-edition-firmware)).
 
 ## Good to know
 
-- **The Tracker makes no sound with this firmware.** It is a controller: without SuperTracker it shows a waiting
-  screen. To use the Tracker on its own again, flash the stock firmware back.
-- **Unofficial.** Not affiliated with, endorsed by or supported by Polyend. Please do not ask Polyend for support
-  with it. It is a fork of Polyend's [Tracker Community Edition](https://github.com/polyend/tracker-ce) and is
-  under the same noncommercial licence ([details](#licence-and-warranty)).
-- **No warranty.** Flashing custom firmware is at your own risk.
+- **The Tracker makes no sound with this firmware.** It is only a controller, and without SuperTracker it shows a
+  waiting screen. To use the Tracker on its own again, flash the stock firmware back.
+- This firmware is unofficial. It is not affiliated with, endorsed by or supported by Polyend, so please do not
+  ask Polyend for support with it. It is a fork of Polyend's [Tracker Community Edition](https://github.com/polyend/tracker-ce)
+  and is under the same noncommercial licence ([details](#licence-and-warranty)).
+- There is no warranty. You flash custom firmware at your own risk.
 
 ---
 
@@ -62,8 +62,8 @@ Everything below is reference: keys, recovery, building, the protocol and the li
 
 Every screen and key is described in [`core/controller/README.md`](core/controller/README.md). On the Tracker+ and
 the Mini the controller keeps its two settings (display and pad brightness) in the file `/stcControllerConfig` on
-the SD card; the stock firmware's own settings file is not touched. Each device has its own image; an image for
-another device is not offered by the firmware list and is refused when sent over USB. Later versions can also be
+the SD card. It does not touch the stock firmware's own settings file. Each device has its own image. The firmware
+list does not offer an image for another device, and one sent over USB is refused. Later versions can also be
 flashed from the card on the firmware's own Device screen (Shift + Config; on the Tracker Mini Shift + Menu, or
 the first screen key on the waiting screen).
 
@@ -79,7 +79,7 @@ the first screen key on the waiting screen).
 | +10, +1, -1, -10 | the jog wheel | |
 
 The other keys (screen keys, Note / Instr / FX1 / FX2, Play, Rec, Copy, Insert, Delete, Shift, arrows) are those of
-the Original. The key in the middle of the arrows is not used. There are no pads: notes are entered with the value
+the Original. The key in the middle of the arrows is not used. There are no pads, so you enter notes with the value
 keys in edit mode or in the note popup (hold Note).
 
 ## Going back to the stock or Community Edition firmware
@@ -90,9 +90,9 @@ keys in edit mode or in the note popup (hold Note).
    file in the firmware list and flash it.
 
 If the firmware does not start, use the emergency recovery that Tracker CE describes below
-([Flashing on Hardware & Emergency Recovery](#4-flashing-on-hardware--emergency-recovery)): a known-good `.ptf` for
-your device as the only file in `Firmware`, then the recessed reset button (on the bottom of the Original Tracker
-and the Tracker+, next to the USB-C port on the Tracker Mini).
+([Flashing on Hardware & Emergency Recovery](#4-flashing-on-hardware--emergency-recovery)). Put a known-good `.ptf`
+for your device in `Firmware` as the only file, then use the recessed reset button (on the bottom of the Original
+Tracker and the Tracker+, next to the USB-C port on the Tracker Mini).
 
 ## Building
 
@@ -108,9 +108,9 @@ make controller DEVICE=mini NPROC=8 TOOLCHAIN=<path>/arm-none-eabi-   # Tracker 
 # -> build/TrackerMini_STC_<version>.ptf
 ```
 
-`TOOLCHAIN` is the prefix of the compiler programs. A `~` in it is not expanded: write `$HOME/...` or a full path.
+`TOOLCHAIN` is the prefix of the compiler programs. A `~` in it is not expanded, so write `$HOME/...` or a full path.
 Without `TOOLCHAIN`, `./agt/10.3/bin/arm-none-eabi-` is used when it exists, else `arm-none-eabi-` on the `PATH`.
-The version is `CONTROLLER_VER_*` in `version.mk`; the build id shown on the Device screen is the Git commit.
+The version is `CONTROLLER_VER_*` in `version.mk`. The build id shown on the Device screen is the Git commit.
 The other targets (`make original`, `make plus`, `make mini`) build Tracker CE as before.
 
 ## Tests
@@ -119,7 +119,7 @@ The other targets (`make original`, `make plus`, `make mini`) build Tracker CE a
 controller/tests/native/run.sh
 ```
 
-builds and runs the tests of the link and model code on the computer (clang++ with C++20, also with
+This builds and runs the tests of the link and model code on the computer (clang++ with C++20, also with
 AddressSanitizer and UBSan), checks the generated protocol header and replays the golden frames in
 `controller/protocol/golden-frames.json`. With an ARM compiler (`TOOLCHAIN=<path>/arm-none-eabi-`) it also
 compiles the library for the Tracker's processor. No hardware is needed. Tests that need an emulator are not part
@@ -129,7 +129,7 @@ of this repository.
 
 The Tracker and SuperTracker talk over the Tracker's USB serial port. The wire format (messages, fields, enums) is
 in [`controller/protocol/protocol.json`](controller/protocol/protocol.json), a copy of the file in the SuperTracker
-repository; `core/controller/link/StcProtocolGen.h` is generated from it by `controller/tools/gen_protocol.py`.
+repository. `core/controller/link/StcProtocolGen.h` is generated from it by `controller/tools/gen_protocol.py`.
 This firmware speaks **protocol version 1.6**. The Tracker+ and Mini builds report their firmware version with a
 suffix (`0.1.8-plus`, `0.1.8-mini`) in `HELLO_ACK`, so SuperTracker can tell the devices apart.
 
