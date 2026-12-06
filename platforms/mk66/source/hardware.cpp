@@ -88,10 +88,21 @@ void initHardware(PlatformImpl* platform,
         startDisplayFunc(platform);
     }
 
+#ifndef CONTROLLER_FW
     audioHardware.init(platform->getCodecAudio(),
                        TrackerPinout::kAudioOutputEnable,
                        updateAudioBuffersFunc,
                        updateAudioInputFunc);
+#else
+    // SuperTracker controller: no audio. The output amplifier stays disabled (enable pin low, as
+    // AudioHardware::init leaves it until the stock firmware unmutes), no I2S/DMA is started and the codec
+    // keeps its power-on state with every analog block off. The radio below is brought up as in stock: its
+    // reset sequence selects the two-wire interface it shares with I2C0 (buttons).
+    (void)updateAudioBuffersFunc;
+    (void)updateAudioInputFunc;
+    pinMode(TrackerPinout::kAudioOutputEnable, OUTPUT);
+    digitalWrite(TrackerPinout::kAudioOutputEnable, LOW);
+#endif
 
 #ifndef TRACKER_MINI
     RadioImpl* radio = (RadioImpl*)platform->getRadio();
@@ -177,8 +188,10 @@ void disableHardware()
         return;
     }
 
+#ifndef CONTROLLER_FW
     Sgtl5000Impl* codec = (Sgtl5000Impl*)platformImpl->getCodecAudio();
     codec->powerOff();
+#endif
 
     RadioImpl* radio = (RadioImpl*)platformImpl->getRadio();
     radio->enable(false);

@@ -5,6 +5,10 @@
 #include "trackerControl.h"
 
 #include <cstring>
+#ifdef CONTROLLER_FW
+// SuperTracker controller (0.1.5): value bit kViewWideBit = 16 tracks of one column (model/StcPatternView.h)
+#include "model/StcPatternView.h"
+#endif
 
 static void Number2Bitmaps(int16_t x, int16_t y, uint8_t font_x, uint8_t font_y, int16_t number);
 static void Number2HexBitmaps(int16_t x, int16_t y, uint8_t font_x, uint8_t font_y, int16_t number);
@@ -306,6 +310,20 @@ void cTracker::update()
 
     stepHight = height / 15;
 
+#ifdef CONTROLLER_FW
+    wide = (displayMode & stc::kViewWideBit) != 0;
+    if (wide)
+    {
+        // 16 tracks of 46 px, one column; a step popup covers the right quarter / half as in the 8-track view
+        tracksWidth = stc::kWideTrackWidth;
+        columnsCount = (tracks->popupMode & 2) ? 12 : stc::kWideTracks;
+        columnsCount = (tracks->popupMode & 4) ? 8 : columnsCount;
+        displayMode &= stc::kViewColumnBits;
+        paramCount = (displayMode & 1) + ((displayMode & 2) >> 1) + ((displayMode & 4) >> 2) +
+                     ((displayMode & 8) >> 3);
+    }
+    else
+#endif
     if (displayMode > 0)
     {
         tracksWidth = (800 - (rightOffset + leftOffset)) / 8;
@@ -648,6 +666,22 @@ void cTracker::selection()
             sel2_y_temp = posY + stepHight * 15;
         }
 
+#ifdef CONTROLLER_FW
+        if (wide && ((1 << tracks->selectedParam) & displayMode))
+        {
+            stc::WideColumn wc = stc::wideColumn(tracks->selectedParam);
+            for (uint8_t i = 0; i < stc::kWideTracks; i++)
+            {
+                uint16_t SelPosX = select1_x + 1 + wc.selX + (tracksWidth * i);
+                if (SelPosX < select2_x && SelPosX > select1_x)
+                {
+                    API_VERTEX2F(SelPosX, select1_y + 1);
+                    API_VERTEX2F(SelPosX + wc.selW, sel2_y_temp);
+                }
+            }
+        }
+        else
+#endif
         if (paramCount == 1 && ((1 << tracks->selectedParam) &
                                 displayMode)) // jesli jest na ekranie zaznaczony parametr
         {
@@ -744,6 +778,15 @@ void cTracker::selection()
         uint16_t rect_select_x = 0;
         uint16_t rect_select_width = 0;
 
+#ifdef CONTROLLER_FW
+        if (wide)
+        {
+            stc::WideColumn wc = stc::wideColumn(tracks->selectedParam);
+            rect_select_x = select_x + wc.selX;
+            rect_select_width = wc.selW;
+        }
+        else
+#endif
         if (paramCount == 1)
         {
             rect_select_x = select_x + oneParamsSelOffset[tracks->selectedParam];
@@ -922,6 +965,14 @@ void cTracker::tracksNumbers()
     int16_t x, y, w, h;
     w = 24;
     h = 27;
+#ifdef CONTROLLER_FW
+    // 16 tracks: the 12 px font (8 px per character, 5 in a 46 px track) for the names the screen shortened
+    const strFont* ownFont = font;
+    if (wide)
+    {
+        font = &fonts[4];
+    }
+#endif
 
     // pole/tlo
     y = posY; //-1
@@ -987,6 +1038,9 @@ void cTracker::tracksNumbers()
 
     API_END();
     API_RESTORE_CONTEXT();
+#ifdef CONTROLLER_FW
+    font = ownFont;
+#endif
 }
 
 //===============================================================================================================================
@@ -1007,6 +1061,10 @@ void cTracker::notes()
         offset_x = rightOffset + oneParamsOffset[0];
     else if (paramCount == 2)
         offset_x = rightOffset + twoParamsOffsetFirst[0];
+#ifdef CONTROLLER_FW
+    if (wide)
+        offset_x = rightOffset + stc::wideColumn(0).textX;
+#endif
 
     int8_t mark = -1;
     if ((tracks->selectedParam == 0 /*|| tracks->selectedParam == 4*/) && tracks->selectState)
@@ -1062,6 +1120,10 @@ void cTracker::instruments()
     else if (paramCount == 2)
         offset_x = (displayMode & 1) ? rightOffset + twoParamsOffsetSecond[1]
                                      : rightOffset + twoParamsOffsetFirst[1];
+#ifdef CONTROLLER_FW
+    if (wide)
+        offset_x = rightOffset + stc::wideColumn(1).textX;
+#endif
 
     int8_t mark = -1;
     if ((tracks->selectedParam == 1 /*|| tracks->selectedParam == 4*/) && tracks->selectState)
@@ -1128,6 +1190,10 @@ void cTracker::fxes1()
     else if (paramCount == 2)
         offset_x = (displayMode & 8) ? rightOffset + twoParamsOffsetFirst[2]
                                      : rightOffset + twoParamsOffsetSecond[2];
+#ifdef CONTROLLER_FW
+    if (wide)
+        offset_x = rightOffset + stc::wideColumn(2).textX;
+#endif
 
     int8_t mark = -1;
     if ((tracks->selectedParam == 2 /*|| tracks->selectedParam == 4*/) && tracks->selectState)
@@ -1179,6 +1245,10 @@ void cTracker::fxes2()
         offset_x = rightOffset + oneParamsOffset[3];
     else if (paramCount == 2)
         offset_x = rightOffset + twoParamsOffsetSecond[3];
+#ifdef CONTROLLER_FW
+    if (wide)
+        offset_x = rightOffset + stc::wideColumn(3).textX;
+#endif
 
     int8_t mark = -1;
     if ((tracks->selectedParam == 3 /*|| tracks->selectedParam == 4*/) && tracks->selectState)

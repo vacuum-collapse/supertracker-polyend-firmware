@@ -17,7 +17,19 @@ TARGET		:= PolyendTracker
 # Build environment setup
 .DEFAULT_GOAL := build
 
+# Firmware flavour: STOCK (default) or CONTROLLER (SuperTracker controller), see core/makefile
+FLAVOUR		?= STOCK
+ifeq ($(filter $(FLAVOUR),STOCK CONTROLLER),)
+$(error Invalid FLAVOUR value $(FLAVOUR) (STOCK and CONTROLLER are valid values))
+endif
+
+ifeq ($(FLAVOUR), CONTROLLER)
+BUILD_DIR	:= build-controller
+CORE_BUILD_DIR	:= build-MK66-$(PRODUCT)-CONTROLLER
+else
 BUILD_DIR	:= build
+CORE_BUILD_DIR	:= build-MK66-$(PRODUCT)
+endif
 OBJ_DIR 	:= $(BUILD_DIR)/obj/
 RM 			:= rm -rf
 
@@ -42,6 +54,9 @@ INCLUDES=-I./source -I./config -I./3rdparty/Audio -I./3rdparty/Encoder -I./3rdpa
 LIBS=-lTracker -larm_cortexM4lf_math
 
 DEFINES=-D__NEWLIB__ -D__MK66FX1M0__ -DF_CPU=180000000 -DUSB_MIDI -DTEENSYDUINO=142 -DARDUINO=10805 -DLAYOUT_US_ENGLISH -DCPU_MK66FX1M0VMD18 -DBUILD_ID=\"$(BUILD_ID_STR)\"
+ifeq ($(FLAVOUR), CONTROLLER)
+DEFINES+=-DCONTROLLER_FW $(CONTROLLER_VERSION_DEFINES)
+endif
 
 COMPILER_OPTIONS=-fno-common -g -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -fstack-usage -specs=nano.specs -Wall -Wextra -c -ffunction-sections -fdata-sections -ffreestanding -fno-builtin 
 ifdef DEBUG
@@ -72,7 +87,12 @@ $(OBJ_DIR)/%.o: %.S
 	$(TOOLCHAIN)gcc -c -x assembler-with-cpp $(DEFINES) $(INCLUDES) -g -o "$@" "$<"
  
 $(TARGET): $(OBJS)
-	$(TOOLCHAIN)c++ -L ./3rdparty/teensy_core -L ./3rdparty/Audio -L ${TRACKER_DIR}/build-MK66-$(PRODUCT) -Xlinker --defsym=__rtc_localtime=0 -Xlinker -print-memory-usage -Xlinker --gc-sections -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -T mk66fx1m0.ld -o "$(BUILD_DIR)/$(TARGET).axf" $(OBJS) $(LIBS) 
+ifeq ($(FLAVOUR), CONTROLLER)
+	$(TOOLCHAIN)c++ -L ./3rdparty/teensy_core -L ./3rdparty/Audio -L ${TRACKER_DIR}/$(CORE_BUILD_DIR) -Xlinker --defsym=__rtc_localtime=0 -Xlinker -print-memory-usage -Xlinker --gc-sections -Xlinker -Map="$(BUILD_DIR)/$(TARGET).map" -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -T mk66fx1m0_controller.ld -o "$(BUILD_DIR)/$(TARGET).axf" $(OBJS) $(LIBS) 
+	python3 ../../controller/tools/check_ram_boundary.py --nm "$(TOOLCHAIN)nm" --map "$(BUILD_DIR)/$(TARGET).map" "$(BUILD_DIR)/$(TARGET).axf"
+else
+	$(TOOLCHAIN)c++ -L ./3rdparty/teensy_core -L ./3rdparty/Audio -L ${TRACKER_DIR}/$(CORE_BUILD_DIR) -Xlinker --defsym=__rtc_localtime=0 -Xlinker -print-memory-usage -Xlinker --gc-sections -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -T mk66fx1m0.ld -o "$(BUILD_DIR)/$(TARGET).axf" $(OBJS) $(LIBS) 
+endif
 	$(MAKE) --no-print-directory post-build
 	
 # Main rules

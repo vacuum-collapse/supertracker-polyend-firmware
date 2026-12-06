@@ -21,6 +21,7 @@ class UsbAudio;
 class FileSystem;
 class CrcCalculator;
 class Usb;
+class HostSerial;
 
 class Platform
 {
@@ -56,6 +57,26 @@ class Platform
     virtual CrcCalculator* getCrcCalculator() = 0;
     virtual SystemInfo* getSystemInfo() = 0;
     virtual Usb* getUsb() = 0;
+#ifdef CONTROLLER_FW
+    // SuperTracker controller build only (see core/controller/README.md)
+    virtual HostSerial* getHostSerial() = 0;       // byte port to the host computer
+    virtual ConfigManager* getControllerStore() = 0; // controller settings, EEPROM from byte 512 on
+#endif
+};
+
+// Byte port to a host computer (on the Original Tracker: the USB CDC serial interface of the composite
+// descriptor). Every call returns at once; nothing waits for the host.
+class HostSerial
+{
+  public:
+    virtual int available() = 0;                        // bytes received and not read yet
+    virtual int read(uint8_t* buf, int max) = 0;        // reads up to max bytes, returns the count (0 = none)
+    virtual int writeAvailable() = 0;                   // bytes write() can take now (an upper bound)
+    virtual int write(const uint8_t* buf, int len) = 0; // queues up to len bytes, returns the count taken
+    virtual void flush() = 0;                           // sends queued bytes now instead of on the next timer
+    virtual bool configured() = 0;                      // enumerated by a host (the port may still be closed)
+    virtual bool connected() = 0;                       // configured and the host holds DTR (port open)
+    virtual uint32_t serialNumber() = 0;                // the USB serial number (iSerialNumber) as a number
 };
 
 class CrcCalculator

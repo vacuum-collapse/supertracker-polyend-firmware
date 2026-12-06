@@ -257,3 +257,15 @@ PlatformImpl::SystemInfo* PlatformImpl::getSystemInfo()
 {
     return &systemInfo;
 }
+
+#ifdef CONTROLLER_FW
+HostSerial* PlatformImpl::getHostSerial()
+{
+    return &hostSerial;
+}
+
+ConfigManager* PlatformImpl::getControllerStore()
+{
+    return &controllerStore;
+}
+#endif

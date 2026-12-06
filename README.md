@@ -1,3 +1,130 @@
+# SuperTracker controller firmware for the Original Polyend Tracker
+
+This is an unofficial fork of the [Polyend Tracker Community Edition](https://github.com/polyend/tracker-ce)
+(Tracker CE) firmware. It adds one more firmware build for the **Original Polyend Tracker**: with it the Tracker
+is a USB controller for the [SuperTracker](https://github.com/vacuum-collapse/supertracker) DAW. The song,
+the sound and the plug-ins are in SuperTracker; the Tracker shows them on its screen and edits them with its keys,
+pads and jog wheel.
+
+**This project is not affiliated with, endorsed by or supported by Polyend.** "Polyend" and "Polyend Tracker" are
+names of Polyend Sp. z o.o. and are used here only to say which hardware and which source code this is. Do not ask
+Polyend for support with this firmware.
+
+**The controller firmware makes no sound.** It contains no audio engine, sequencer or sample playback: without
+SuperTracker the Tracker only shows a waiting screen. To use the Tracker on its own again, flash the stock or
+Community Edition firmware back (see [Going back](#going-back-to-the-stock-or-community-edition-firmware)).
+
+## What it does
+
+* Pattern screen: the open song's patterns in the Tracker's own pattern editor. The cursor, selection, step
+  entry from the pads, the step popups and fill are handled on the device, so editing does not wait for the
+  computer; every edit is sent to SuperTracker.
+* Pattern views with 4 and 8 tracks as on the stock firmware, 16 tracks of one column, and an overview with every
+  track of the song (up to 32 side by side, notes as text).
+* Song screen: the song's slots and pattern matrix, tempo, play from a slot, add, delete and change slots, copy,
+  paste and clear song blocks.
+* Host-defined pages: the Instrument, Sample, File, Master, Config and Plug-in screens are described by
+  SuperTracker (value bars, option lists, lists, a waveform with markers, text) and drawn by the firmware in the
+  Tracker's usual layouts.
+* Plug-in and instrument parameters on the eight screen buttons and the jog wheel.
+* A sample browser on the Sample Loader screen: SuperTracker's library as lists, with preview.
+* Transport from the Tracker: play, stop, record, tempo. The song timer is shown in the title bar.
+* Firmware update over USB from SuperTracker (from 0.1.1 on; the first installation is from the SD card).
+
+The details are in [`core/controller/README.md`](core/controller/README.md).
+
+## Requirements
+
+* An **Original Polyend Tracker**. This firmware does not run on the Tracker+ or the Tracker Mini.
+* **SuperTracker 0.2.0 or later**: <https://github.com/vacuum-collapse/supertracker>
+* A USB cable between the Tracker and the computer, and a microSD card in the Tracker (for firmware files).
+
+## Installing
+
+First time, from the SD card (the same way Tracker CE documents it, see
+[Flashing on Hardware & Emergency Recovery](#4-flashing-on-hardware--emergency-recovery) below):
+
+1. Download `PolyendTracker_STC_<version>.ptf` from this repository's Releases page.
+2. Copy it to the `Firmware` folder on the Tracker's microSD card.
+3. On the Tracker open **Config > Firmware > Firmware update**, select the file and confirm.
+
+After the restart the Tracker shows "Waiting for SuperTracker...". Connect it with USB and start SuperTracker.
+
+Later versions can be sent over USB from SuperTracker; the Tracker stores the file on its SD card and flashes it.
+They can also be flashed from the card on the firmware's own Device screen (Shift + Config).
+
+## Going back to the stock or Community Edition firmware
+
+1. Copy a stock or Community Edition `.ptf` file for the Original Tracker to the `Firmware` folder on the SD card.
+2. On the Tracker press **Shift + Config** to open the Device screen, select the file in the firmware list and
+   flash it.
+
+If the firmware does not start, use the emergency recovery that Tracker CE describes below
+([Flashing on Hardware & Emergency Recovery](#4-flashing-on-hardware--emergency-recovery)): a known-good `.ptf` as
+the only file in `Firmware`, then the recessed reset button on the bottom of the Tracker.
+
+## Building
+
+The toolchain is the one Tracker CE uses (GNU Arm Embedded Toolchain 10.3-2021.10, see
+[Building Firmware](#building-firmware) below), plus `make` and `python3`.
+
+```sh
+make controller NPROC=8 TOOLCHAIN=<path>/arm-none-eabi-
+# -> build/PolyendTracker_STC_<version>.ptf
+```
+
+`TOOLCHAIN` is the prefix of the compiler programs. A `~` in it is not expanded: write `$HOME/...` or a full path.
+Without `TOOLCHAIN`, `./agt/10.3/bin/arm-none-eabi-` is used when it exists, else `arm-none-eabi-` on the `PATH`.
+The version is `CONTROLLER_VER_*` in `version.mk`; the build id shown on the Device screen is the Git commit.
+The other targets (`make original`, `make plus`, `make mini`) build Tracker CE as before.
+
+## Tests
+
+```sh
+controller/tests/native/run.sh
+```
+
+builds and runs the tests of the link and model code on the computer (clang++ with C++20, also with
+AddressSanitizer and UBSan), checks the generated protocol header and replays the golden frames in
+`controller/protocol/golden-frames.json`. With an ARM compiler (`TOOLCHAIN=<path>/arm-none-eabi-`) it also
+compiles the library for the Tracker's processor. No hardware is needed.
+
+## Protocol
+
+The Tracker and SuperTracker talk over the Tracker's USB serial port. The wire format (messages, fields, enums) is
+in [`controller/protocol/protocol.json`](controller/protocol/protocol.json), a copy of the file in the SuperTracker
+repository; `core/controller/link/StcProtocolGen.h` is generated from it by `controller/tools/gen_protocol.py`.
+This firmware speaks **protocol version 1.6**.
+
+## What was changed, and by whom
+
+The controller firmware is the work of the author of this fork (GitHub: vacuum-collapse), added on top of Tracker CE
+commit `9b9a13b`. [`controller/CHANGES.md`](controller/CHANGES.md) lists the added directories and every
+Tracker CE file that was modified. Everything else is Polyend's Tracker CE, unchanged.
+
+## Licence and warranty
+
+* The licence is the same as Tracker CE's: the **PolyForm Noncommercial License 1.0.0 with Polyend Additional
+  Permissions**, see [`LICENSE`](LICENSE), with the third-party notices in [`NOTICE.md`](NOTICE.md). Both files are
+  unchanged. The fork's additions and changes are copyright (c) 2026 the author of this fork and are offered under
+  that same licence.
+* Noncommercial only: this firmware, its source and anything made from them may not be sold or built into a
+  commercial product. Making and selling music with it is allowed, as the licence says.
+* Required Notice: Copyright (c) 2020-2026 Polyend Sp. z o.o. and Polyend Tracker Community Edition Contributors
+  (https://github.com/polyend/tracker-ce)
+* **No warranty.** The firmware is provided as is. Flashing it is at your own risk: neither the author of this fork
+  nor Polyend is liable for data loss, malfunction or damage, and custom firmware is not covered by Polyend's
+  warranty or support. Polyend's own notice on this is in the section below.
+
+---
+
+# Upstream: Polyend Tracker Community Edition
+
+What follows is Polyend's README of Tracker CE, unmodified. It describes the Community Edition firmware, not the
+controller firmware above.
+
+---
+
 # Polyend Tracker Community Edition (CE)
 
 Welcome to the **Polyend Tracker Community Edition** repository!

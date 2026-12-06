@@ -217,6 +217,9 @@ uint32_t ImageViewerJpegAddress = 350000;
 
 strGetProps getProps;
 cDisplay display;
+#ifdef CONTROLLER_FW
+DisplayStats displayStats;
+#endif
 FileSystem::FileHandle imgFile;
 
 cDisplay::cDisplay()
@@ -626,6 +629,46 @@ void cDisplay::step3()
 
     API_VERTEX_FORMAT(0);
 
+#ifdef CONTROLLER_FW
+    {
+        uint32_t existing = 0, wanted = 0, dropped = 0, appended = 0;
+        for (int8_t i = controlsCount - 1; i >= 0; i--)
+        {
+            cDisplayControl* p = controlsTable[i];
+            if (p == nullptr)
+            {
+                continue;
+            }
+            existing++;
+            if (modulesHidden && destroyPoint >= 0 && i >= destroyPoint)
+            {
+                continue;
+            }
+            if ((p->style & controlStyleShow) && p->refresh)
+            {
+                wanted += p->ramSize;
+                if (dropped == 0 && appended + p->ramSize < 8172)
+                {
+                    appended += p->ramSize; // the same rule as the loop below
+                }
+                else
+                {
+                    dropped++;
+                }
+            }
+        }
+        displayStats.frames++;
+        displayStats.controls = existing;
+        if (existing > displayStats.peakControls) displayStats.peakControls = existing;
+        displayStats.lastBytes = appended;
+        if (appended > displayStats.peakBytes) displayStats.peakBytes = appended;
+        displayStats.lastWanted = wanted;
+        if (wanted > displayStats.peakWanted) displayStats.peakWanted = wanted;
+        displayStats.lastDropped = dropped;
+        if (dropped) displayStats.droppedFrames++;
+    }
+#endif
+
     // wczytaj elementy w odwrotnej kolejnosci niz w jakiej byly tworzone
     for (int8_t i = controlsCount - 1; i >= 0; i--)
     {
@@ -634,6 +677,12 @@ void cDisplay::step3()
         {
             continue;
         }
+#ifdef CONTROLLER_FW
+        if (modulesHidden && destroyPoint >= 0 && i >= destroyPoint)
+        {
+            continue;
+        }
+#endif
         if ((p->style & controlStyleShow) && p->refresh)
         {
             uint32_t controlMemoryUsed = p->ramSize;
@@ -1369,6 +1418,13 @@ void cDisplay::setFont(uint8_t index)
         default: loadFont(fontsData1, displayFontCount); break;
     }
 }
+
+#ifdef CONTROLLER_FW
+const uint8_t* cDisplay::fontBlock(uint8_t index)
+{
+    return index < displayFontCount ? decompressFont(&fontsData1[index]) : nullptr;
+}
+#endif
 
 void cDisplay::showBatteryScreen(bool empty, bool charging, int8_t level, float voltage)
 {

@@ -1,0 +1,1 @@
+# Host overlays drawn above every screen: toast / progress, dialog, text keyboard (Overlays.h, TextKeyboard.h) and the title-bar song timer (SongTimer.h). Package FW-D. See ../../README.md, sections "Overlays" and "Shared helpers".

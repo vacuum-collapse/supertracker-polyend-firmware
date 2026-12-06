@@ -96,7 +96,7 @@ class cSongPlayer : public cDisplayControl
     uint8_t keyboardShift = 0;
     uint16_t textListPos = 0;
 
-  private:
+  protected: // (was private) the controller's StcSongPlayer draws the blocks itself and calls these
     void showList();
     void drawTrackNames();
     void drawIcon(int pos, int row, int x, int y, int h);
@@ -116,6 +116,8 @@ class cSongPlayer : public cDisplayControl
     uint8_t refreshStep;
 
     uint8_t selectionCalcInit = 0;
+
+  private:
     uint16_t xSelectionStart;
     uint16_t ySelectionStart;
     uint16_t xSelectionEnd;

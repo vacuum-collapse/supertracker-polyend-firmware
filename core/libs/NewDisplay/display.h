@@ -46,6 +46,26 @@
 //							KLASY
 // #########################################################################
 
+#ifdef CONTROLLER_FW
+// Controller firmware only: what the display holds and draws, for the emulator tests (stcmem peeks the symbol
+// 'displayStats'; plain uint32_t fields in this order). Updated in step3() (once per composed frame) and when
+// createControl() runs out of slots.
+struct DisplayStats
+{
+    uint32_t frames;         // display lists composed
+    uint32_t controls;       // controls that exist (last frame)
+    uint32_t peakControls;   // most controls that existed at once
+    uint32_t lastBytes;      // bytes appended to the last frame's display list
+    uint32_t peakBytes;      // largest display list appended
+    uint32_t lastWanted;     // bytes the last frame's shown controls need (more than lastBytes = some dropped)
+    uint32_t peakWanted;     // largest of lastWanted
+    uint32_t lastDropped;    // shown controls left out of the last frame (8 KB limit)
+    uint32_t droppedFrames;  // frames that left out a control
+    uint32_t createFailures; // createControl() calls that found no free slot
+};
+extern DisplayStats displayStats;
+#endif
+
 struct CompressedFontData
 {
     const CompressedData* data;
@@ -74,7 +94,12 @@ class cDisplay
         {
             newControlSlot++;
             if (++limit >= controlsCount)
+            {
+#ifdef CONTROLLER_FW
+                displayStats.createFailures++;
+#endif
                 return -1;
+            }
         }
 
         if (((properties->style >> 8) & 15) > displayFontCount)
@@ -116,6 +141,14 @@ class cDisplay
 
     void setModulesControlDestroyPoint();
     void destroyModulesControls();
+#ifdef CONTROLLER_FW
+    // Leaves the module's controls (handles from the destroy point on) out of the composed frame while an opaque
+    // overlay covers them (the text keyboard), so the overlay never runs into the 8 KB display-list limit.
+    void hideModulesControls(bool hide) { modulesHidden = hide; }
+    // The FT81x font block of fonts[index] as it is in RAM_G (148 bytes of metrics, then the glyph bitmaps from the
+    // first character the font has), decompressed into the shared font buffer: valid until the next call.
+    const uint8_t* fontBlock(uint8_t index);
+#endif
     void freeControlResources(int8_t controlsTableIndex);
 
     // jpg/png
@@ -201,6 +234,9 @@ class cDisplay
     uint8_t refreshQueueBott;
 
     int8_t destroyPoint = 0;
+#ifdef CONTROLLER_FW
+    bool modulesHidden = false;
+#endif
 
     uint32_t memoryUsed = 0;
     uint32_t lastMemoryUsed = 0;

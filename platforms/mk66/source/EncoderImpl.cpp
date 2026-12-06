@@ -23,7 +23,12 @@ void EncoderImpl::init()
 
 void EncoderImpl::update()
 {
+#ifdef CONTROLLER_FW
+    // controller: the jog feeds the host and the local pattern cursor, poll it ten times as often
+    if ((millis() - encTimer) > 10)
+#else
     if ((millis() - encTimer) > 100)
+#endif
     {
         encTimer = millis();
 

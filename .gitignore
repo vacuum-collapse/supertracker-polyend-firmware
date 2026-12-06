@@ -5,6 +5,7 @@ agt/
 /build/
 core/build-*/
 platforms/mk66/build/
+platforms/mk66/build-controller/
 platforms/imx/build-*/
 editor-fx-sdk/build/
 *.axf

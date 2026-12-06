@@ -9,10 +9,31 @@ TARGET		:= libTracker.a
 # Build environment setup
 .DEFAULT_GOAL := build
 
+# Firmware flavour: STOCK (default) or CONTROLLER (SuperTracker controller, Original Tracker only)
+FLAVOUR     ?= STOCK
+ifeq ($(filter $(FLAVOUR),STOCK CONTROLLER),)
+$(error Invalid FLAVOUR value $(FLAVOUR) (STOCK and CONTROLLER are valid values))
+endif
+
+ifeq ($(FLAVOUR), CONTROLLER)
+ifneq ($(PLATFORM)-$(PRODUCT), MK66-ORIGINAL)
+$(error FLAVOUR=CONTROLLER is only available for PLATFORM=MK66 PRODUCT=ORIGINAL)
+endif
+BUILD_DIR   := build-$(PLATFORM)-$(PRODUCT)-CONTROLLER
+else
 BUILD_DIR   := build-$(PLATFORM)-$(PRODUCT)
+endif
 OBJ_DIR 	:= $(BUILD_DIR)/obj/
 RM 			:= rm -rf
 
+ifeq ($(FLAVOUR), CONTROLLER)
+# Controller: its own application (controller/), the display stack and the few engine-free shared files.
+# No audio engine, sequencer, synths, effects, file manager, exporter or stock interface modules.
+CONTROLLER_SHARED_SRCS := ./source/Themes.cpp ./source/mtPadsBacklight.cpp ./source/util_string.cpp
+CPP_SRCS 	+= $(shell find ./controller/ -name *.cpp)
+CPP_SRCS 	+= $(shell find ./libs/NewDisplay/ ./libs/FT812/ ./libs/fonts/ ./libs/images/ ./libs/ElapsedMillis/ -name *.cpp)
+CPP_SRCS 	+= $(CONTROLLER_SHARED_SRCS)
+else
 CPP_SRCS 	+= $(shell find ./source/ -name *.cpp)
 CPP_SRCS 	+= $(shell find ./libs/ -name *.cpp)
 CPP_SRCS 	+= $(shell find ./interface/ -name *.cpp)
@@ -22,6 +43,7 @@ CPP_SRCS 	+= $(shell find ./Exporter/ -name *.cpp)
 CPP_SRCS 	+= $(shell find ./AudioEngine/ -name *.cpp)
 CPP_SRCS 	+= $(shell find ./synth/ -name *.cpp)
 C_SRCS 	 	+= $(shell find ./libs/ -name *.c)
+endif
 
 _CPP_OBJS	= $(patsubst ./%.cpp, %.o, $(CPP_SRCS))
 _C_OBJS		= $(patsubst ./%.c, %.o, $(C_SRCS))
@@ -33,7 +55,12 @@ OBJS_SORTED := $(sort $(OBJS))
 OBJ_DIRS	:= $(dir $(OBJS_SORTED))
 DEPS		:= $(OBJS_SORTED:.o=.d)
 
-INCLUDES=-I./include -I./config -I./source -I./synth -I./libs -I./libs/Audio -I./libs/ElapsedMillis -I./libs/SerialFlash -I./libs/SPI -I./libs/Audio/utility -I./libs/FT812 -I./libs/fonts -I./libs/NewDisplay -I./interface -I./effector -I./FileManager -I./Exporter -I./AudioEngine -I./libs/Audio/Polyverb -I./AudioEngine/ConstantValues -I./AudioEngine/MasterEnhancer -I${POLYUTIL_DIR}/include -I${POLYUTIL_DIR}/3rdparty -I${POLYSYNTH_DIR}/include  
+INCLUDES=
+ifeq ($(FLAVOUR), CONTROLLER)
+# controller/app first: its TrackerImpl.h stands in for source/TrackerImpl.h (display.cpp, snapshots.cpp)
+INCLUDES+=-I./controller/app -I./controller
+endif
+INCLUDES+=-I./include -I./config -I./source -I./synth -I./libs -I./libs/Audio -I./libs/ElapsedMillis -I./libs/SerialFlash -I./libs/SPI -I./libs/Audio/utility -I./libs/FT812 -I./libs/fonts -I./libs/NewDisplay -I./interface -I./effector -I./FileManager -I./Exporter -I./AudioEngine -I./libs/Audio/Polyverb -I./AudioEngine/ConstantValues -I./AudioEngine/MasterEnhancer -I${POLYUTIL_DIR}/include -I${POLYUTIL_DIR}/3rdparty -I${POLYSYNTH_DIR}/include  
 COMPILER_OPTIONS=-MMD -MP -fno-common -g -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -fstack-usage -specs=nano.specs -Wall -Wextra -c -ffunction-sections -fdata-sections -ffreestanding -fno-builtin 
 ifdef DEBUG
 COMPILER_OPTIONS+=-Og -DDEBUG
@@ -49,6 +76,10 @@ POLYUTIL_DIR ?= ../util
 POLYSYNTH_DIR ?= ../synth
 -include ../version.mk
 DEFINES += $(FW_VERSION_DEFINES) $(CUSTOM_DEFINES)
+
+ifeq ($(FLAVOUR), CONTROLLER)
+DEFINES += -DCONTROLLER_FW $(CONTROLLER_VERSION_DEFINES)
+endif
 
 ifeq ($(PLATFORM), MK66)
 COMPILER_OPTIONS+=-mcpu=cortex-m4 -mfpu=fpv4-sp-d16 
