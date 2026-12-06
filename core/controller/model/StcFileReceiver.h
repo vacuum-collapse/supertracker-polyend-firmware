@@ -15,6 +15,7 @@
 // Any error deletes the temporary file. Nothing is ever written outside /Firmware/_stcup.tmp and /Firmware/<name>.
 
 #include "link/StcProtocolGen.h"
+#include "model/StcDevice.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -88,7 +89,10 @@ public:
     // FILE_END FLASH and the file verified and stored: the name to flash; taken once
     bool takeFlashRequest(char* nameOut, size_t cap);
 
-    static bool validName(const char* name);
+    // A firmware file name this device takes: it starts with the device's prefix (model/StcDevice.h
+    // kFirmwarePrefix: an image for another Tracker is refused), ends with ".ptf", has at most kFileName
+    // characters, printable ASCII without a path separator.
+    static bool validName(const char* name, const char* prefix = kFirmwarePrefix);
 
     struct Stats {
         uint32_t begins, chunks, errors, stored, lastError;

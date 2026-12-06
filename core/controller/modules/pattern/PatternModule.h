@@ -157,7 +157,7 @@ class PatternModule : public ModuleBase
     void lightUpPads();
     void setViewMode(uint8_t param);
     void changeViewMode(uint8_t param);
-    uint8_t visibleColumns() const { return view.tracks(); } // 4, 8, 16 (0.1.5) or 32 (overview, 0.1.6)
+    uint8_t visibleColumns() const { return view.tracks(); } // 4, 8 or 32 (overview)
     void hideMainScreen();
 
     // ---- PatternFill.cpp ----
@@ -214,7 +214,6 @@ class PatternModule : public ModuleBase
     char topText[8][24];
     char bottomText[8][24];
     char titleText[48];
-    char wideNames[strTrackerPattern::kTrackCount][kWideNameChars + 1]; // track headers of the 16-track view
     char rightText[48];
     char fillText1[16], fillText2[16], fillDensityText[16], fillFxTypeText[4];
 
@@ -252,7 +251,7 @@ class PatternModule : public ModuleBase
     bool nextAtEndArmed = true;  // Right released since the last TRACK_OP NEXT_AT_END (0.1.4: once per real press)
     bool micVol = false;
     bool toggledMicVolOnPress = false;
-    PatternView view; // stock patternViewMode / selectedParams / viewChanged, the 16-track view (0.1.5), overview (0.1.6)
+    PatternView view; // stock patternViewMode / selectedParams / viewChanged, the overview
     bool overviewShown = false;    // the overview control is the one shown (else cTracker)
     bool overviewAsked = false;    // a VIEW_OVERVIEW with tracks is in force
     uint16_t overviewAskStart = 0;

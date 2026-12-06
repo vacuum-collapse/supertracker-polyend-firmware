@@ -16,7 +16,12 @@ class EncoderImpl : Encoder
     static constexpr int kAccelerationLookupSize = 50;
     static constexpr int kAccelerationLevelMax = 5;
     static constexpr int kPulsesOnClick = 4;
+#ifdef CONTROLLER_FW
+    // controller: the jog feeds the host and the local pattern cursor, poll it ten times as often
+    static constexpr int kUpdateTimeMs = 10;
+#else
     static constexpr int kUpdateTimeMs = 100;
+#endif
     static constexpr int kResetPulsesTimeout = 2000;
     static const uint16_t accelerationLookupTable[kAccelerationLevelMax][kAccelerationLookupSize];
     int accelerate(int diff);

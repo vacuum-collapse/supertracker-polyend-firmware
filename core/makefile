@@ -9,16 +9,13 @@ TARGET		:= libTracker.a
 # Build environment setup
 .DEFAULT_GOAL := build
 
-# Firmware flavour: STOCK (default) or CONTROLLER (SuperTracker controller, Original Tracker only)
+# Firmware flavour: STOCK (default) or CONTROLLER (SuperTracker controller; every PLATFORM / PRODUCT pair)
 FLAVOUR     ?= STOCK
 ifeq ($(filter $(FLAVOUR),STOCK CONTROLLER),)
 $(error Invalid FLAVOUR value $(FLAVOUR) (STOCK and CONTROLLER are valid values))
 endif
 
 ifeq ($(FLAVOUR), CONTROLLER)
-ifneq ($(PLATFORM)-$(PRODUCT), MK66-ORIGINAL)
-$(error FLAVOUR=CONTROLLER is only available for PLATFORM=MK66 PRODUCT=ORIGINAL)
-endif
 BUILD_DIR   := build-$(PLATFORM)-$(PRODUCT)-CONTROLLER
 else
 BUILD_DIR   := build-$(PLATFORM)-$(PRODUCT)

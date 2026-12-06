@@ -94,7 +94,16 @@ void initHardware(PlatformImpl* platform,
     Sgtl5000Impl* codec = (Sgtl5000Impl*)platform->getCodecAudio();
     i2cBus2.addDevice(codec->getDriverI2c());
 
+#ifndef CONTROLLER_FW
     audioHardware.init(codec, outputFunct, inputFunct);
+#else
+    // SuperTracker controller: no audio. The I2S output and input (SAI and their DMA) are not started and the
+    // codec is not initialised: it keeps its power-on state with every analog block off. The output amplifier
+    // stays disabled, as the stock firmware has it until it unmutes.
+    (void)outputFunct;
+    (void)inputFunct;
+    audioHardware.enableOutput(false);
+#endif
 
     buttons->setActionCallback(ButtonsImpl::ActionType::kPress, onButtonPush);
     buttons->setActionCallback(ButtonsImpl::ActionType::kRelease, onButtonRelease);

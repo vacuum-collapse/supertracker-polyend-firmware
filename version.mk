@@ -22,11 +22,11 @@ MINI_VER_MINOR     := 0
 MINI_VER_PATCH     := 0
 MINI_VER_BETA      := 255
 
-# SuperTracker controller firmware for the Original Tracker (MK66): `make controller`
+# SuperTracker controller firmware: `make controller` (Original Tracker), `make controller DEVICE=plus|mini`
 CONTROLLER_EDITION := STC
 CONTROLLER_VER_MAJOR := 0
 CONTROLLER_VER_MINOR := 1
-CONTROLLER_VER_PATCH := 7
+CONTROLLER_VER_PATCH := 8
 
 CONTROLLER_VERSION_DEFINES := -DCONTROLLER_VER_MAJOR=$(CONTROLLER_VER_MAJOR) \
                               -DCONTROLLER_VER_MINOR=$(CONTROLLER_VER_MINOR) \

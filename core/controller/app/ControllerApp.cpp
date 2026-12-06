@@ -32,9 +32,37 @@ extern void onSDCardSlotChange(bool state);
 // at most this many USB-MIDI / DIN MIDI messages are read (and dropped) per main-loop pass
 static constexpr int kMidiDrainPerLoop = 32;
 
+// As the stock startDisplay (core/source/Tracker.cpp), device by device.
 static void startDisplay(Platform* platform)
 {
+    [[maybe_unused]] bool powerButtonState = platform->getPowerButtonState();
+
     display.begin(platform->getDisplayDriver(), platform->getTimer()); // fonts, bitmaps, Polyend logo
+#ifdef PLATFORM_IMX
+    // stock: a delay that hides the white screen before the driver has set the panel up
+    platform->getTimer()->delay(200);
+#endif
+
+#ifdef TRACKER_MINI
+#if !defined(DEBUG) && !defined(FORCED_AUTOSTART)
+    // Tracker Mini, stock behaviour: USB power alone starts the processor. Unless the power button is held (or the
+    // boot loader asked for a start after flashing, /Firmware/_turnon), or when the battery is empty, show the
+    // battery screen for two seconds and switch off again.
+    if (platform->readForceStartUp() == false && (!powerButtonState || platform->getBattery()->isEmpty()))
+    {
+        Battery* battery = platform->getBattery();
+        display.showBatteryScreen(
+          battery->isEmpty(), battery->getCharging(), battery->getLevel(), battery->getVoltage());
+        platform->getTimer()->delay(100);
+        display.turnOn();
+        display.showBatteryScreen(
+          battery->isEmpty(), battery->getCharging(), battery->getLevel(), battery->getVoltage());
+        platform->getTimer()->delay(2000);
+        platform->setPowerMode(false);
+    }
+#endif
+#endif
+
     display.turnOn();
 }
 

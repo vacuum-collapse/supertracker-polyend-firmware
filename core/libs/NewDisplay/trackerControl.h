@@ -166,9 +166,6 @@ class cTracker : public cDisplayControl
     uint32_t lastFontColor;
 
     uint8_t stepHight;
-#ifdef CONTROLLER_FW
-    bool wide = false; // the 16-track view of the SuperTracker controller (value bit stc::kViewWideBit)
-#endif
 };
 
 #endif

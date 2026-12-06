@@ -19,6 +19,10 @@
 #include "UsbAudioImpl.h"
 #include "UsbMidiImpl.h"
 #include <UsbImpl.h>
+#ifdef CONTROLLER_FW
+#include "ControllerStoreImpl.h"
+#include "HostSerialImpl.h"
+#endif
 
 class PlatformImpl final : public Platform
 {
@@ -47,6 +51,10 @@ class PlatformImpl final : public Platform
     virtual CrcCalculator* getCrcCalculator() override;
     virtual SystemInfo* getSystemInfo() override;
     virtual Usb* getUsb() override;
+#ifdef CONTROLLER_FW
+    virtual HostSerial* getHostSerial() override;
+    virtual ConfigManager* getControllerStore() override;
+#endif
 
     void init();
     void update();
@@ -76,6 +84,10 @@ class PlatformImpl final : public Platform
     RadioImpl radio;
     PowerControl powerControl;
     UsbImpl usb;
+#ifdef CONTROLLER_FW
+    HostSerialImpl hostSerial;
+    ControllerStoreImpl controllerStore;
+#endif
 
     static SystemInfo systemInfo;
 };

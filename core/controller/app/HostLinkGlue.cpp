@@ -3,6 +3,7 @@
 #include "Host.h"
 #include "Version.h"
 
+#include "model/StcDevice.h"
 #include "model/StcModel.h"
 #include "ui/Interface.h"
 #include "ui/InterfaceDefs.h"
@@ -21,7 +22,8 @@ HostLinkGlue hostLinkGlue;
 // On the MK66 they go in section .stc_upper, which the controller linker script (mk66fx1m0_controller.ld) places
 // in SRAM_U (from 0x20000000), so they do not straddle the SRAM_L/SRAM_U boundary (an access across it faults).
 // Zero-initialised objects only: the section is not loaded, the start-up code zeroes it with .bss.
-#if defined(__arm__)
+// On the i.MX RT (Tracker+, Tracker Mini) the internal data RAM is one block: they are ordinary .bss there.
+#if defined(__arm__) && !defined(PLATFORM_IMX)
 #define STC_UPPER_SRAM __attribute__((section(".stc_upper")))
 #else
 #define STC_UPPER_SRAM
@@ -126,7 +128,8 @@ static int usbWriteAvailable(void* ctx)
     return static_cast<HostSerial*>(ctx)->writeAvailable();
 }
 
-static constexpr uint32_t kBaseCaps = Caps::PADS | Caps::LEDS | Caps::JOG | Caps::DISPLAY_;
+// The Tracker Mini has no pads; its value keys stand in for the jog wheel (model/StcMiniKeys.h).
+static constexpr uint32_t kBaseCaps = (kDeviceHasPads ? (Caps::PADS | Caps::LEDS) : 0) | Caps::JOG | Caps::DISPLAY_;
 
 static uint32_t currentCaps(Platform* platform)
 {
@@ -147,7 +150,7 @@ void HostLinkGlue::begin(Platform* platform)
     patternViewRequested = false;
 
     StcTransport t{ usbRead, usbWrite, usbWriteAvailable, serial };
-    DeviceInfo info{ currentCaps(platform), serial->serialNumber(), CONTROLLER_VERSION_STRING,
+    DeviceInfo info{ currentCaps(platform), serial->serialNumber(), CONTROLLER_LINK_VERSION_STRING,
                      platform->getSystemInfo()->buildId };
     link.begin(t, info);
     model.init(&link);

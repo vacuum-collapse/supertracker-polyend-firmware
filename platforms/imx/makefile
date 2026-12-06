@@ -24,7 +24,19 @@ endif
 # Build environment setup
 .DEFAULT_GOAL := build
 
+# Firmware flavour: STOCK (default) or CONTROLLER (SuperTracker controller), see core/makefile
+FLAVOUR		?= STOCK
+ifeq ($(filter $(FLAVOUR),STOCK CONTROLLER),)
+$(error Invalid FLAVOUR value $(FLAVOUR) (STOCK and CONTROLLER are valid values))
+endif
+
+ifeq ($(FLAVOUR), CONTROLLER)
+BUILD_DIR	:= build-$(PRODUCT)-controller
+CORE_BUILD_DIR	:= build-IMX-$(PRODUCT)-CONTROLLER
+else
 BUILD_DIR	:= build-$(PRODUCT)
+CORE_BUILD_DIR	:= build-IMX-$(PRODUCT)
+endif
 OBJ_DIR 	:= $(BUILD_DIR)/obj/
 RM 			:= rm -rf
 
@@ -44,6 +56,11 @@ C_SRCS 	 	+= $(shell find ./usb/ -name *.c)
 C_SRCS 	 	+= $(shell find ./utilities/ -name *.c)
 ASM_SRCS 	+= $(shell find ./3rdparty/ -name *.S)
 
+ifeq ($(FLAVOUR), CONTROLLER)
+# the USB serial function is the link to the host (usb/controller_com.c), not the debug console's port
+C_SRCS		:= $(filter-out ./usb/virtual_com.c, $(C_SRCS))
+endif
+
 _CPP_OBJS	= $(patsubst ./%.cpp, %.o, $(CPP_SRCS))
 _C_OBJS		= $(patsubst ./%.c, %.o, $(C_SRCS))
 _ASM_OBJS	= $(patsubst ./%.S, %.o, $(ASM_SRCS))
@@ -61,6 +78,9 @@ INCLUDES=-I./drivers -I./component/serial_manager -I./utilities -I./component/li
 
 DEFINES=-DCPU_MIMXRT1051CVL5B -DI2C_RETRY_TIMES=20000 -DCPU_MIMXRT1051CVL5B_cm7 -DSDK_OS_BAREMETAL -D__MCUXPRESSO -D__USE_CMSIS -DNDEBUG -D__NEWLIB__ -DDEBUG_CONSOLE_RX_ENABLE=0 -DSDK_DEBUGCONSOLE=1 -DSERIAL_PORT_TYPE_VIRTUAL=1 -DDEBUG_CONSOLE_TRANSFER_NON_BLOCKING -DXIP_BOOT_HEADER_ENABLE=1 -DXIP_EXTERNAL_FLASH=1 -DXIP_BOOT_HEADER_DCD_ENABLE=0 -DSD_ENABLED -DBUILD_ID=\"$(BUILD_ID_STR)\"
 DEFINES += $(CUSTOM_DEFINES)
+ifeq ($(FLAVOUR), CONTROLLER)
+DEFINES += -DCONTROLLER_FW $(CONTROLLER_VERSION_DEFINES)
+endif
 
 ifeq ($(PRODUCT), MINI)
 DEFINES+=-DTRACKER_MINI
@@ -80,7 +100,14 @@ endif
 CPP_OPTIONS=-std=gnu++17 -felide-constructors -includecstdint -fno-rtti -fno-exceptions
 CC_OPTIONS=
 
+ifeq ($(FLAVOUR), CONTROLLER)
+# no audio engine: the precompiled synth libraries (synth/lib) are not linked
+LIBS:= -Wl,--start-group -lTracker -larm_cortexM4lf_math -Wl,--end-group -Xlinker -z -Xlinker muldefs
+LINK_EXTRA := -Xlinker -Map="$(BUILD_DIR)/$(TARGET).map"
+else
 LIBS:= -Wl,--start-group -lTracker -larm_cortexM4lf_math -lPolySynth -lPolyDSP -Wl,--end-group -Xlinker -z -Xlinker muldefs
+LINK_EXTRA :=
+endif
  
 
 
@@ -96,7 +123,7 @@ $(OBJ_DIR)/%.o: %.S config/config.h
 	$(TOOLCHAIN)gcc -c -x assembler-with-cpp -mcpu=cortex-m7 -mfpu=fpv5-sp-d16 -mfloat-abi=hard -mthumb $(DEFINES) $(INCLUDES) -g -o "$@" "$<"
  
 $(TARGET): $(OBJS_SORTED)
-	@$(TOOLCHAIN)c++ -L ./linker -L ./linker/$(TARGET) -L ./3rdparty/math -L ${POLYSYNTH_DIR}/lib -L${TRACKER_DIR}/build-IMX-$(PRODUCT) -Xlinker --defsym=__rtc_localtime=0 -Xlinker -print-memory-usage -Xlinker --gc-sections -mcpu=cortex-m7 -mfpu=fpv5-sp-d16 -mfloat-abi=hard -mthumb -nostdlib -T linkerScript.ld -u _printf_float -o "$(BUILD_DIR)/$(TARGET).axf" $(OBJS_SORTED) $(LIBS)
+	@$(TOOLCHAIN)c++ -L ./linker -L ./linker/$(TARGET) -L ./3rdparty/math -L ${POLYSYNTH_DIR}/lib -L${TRACKER_DIR}/$(CORE_BUILD_DIR) -Xlinker --defsym=__rtc_localtime=0 -Xlinker -print-memory-usage $(LINK_EXTRA) -Xlinker --gc-sections -mcpu=cortex-m7 -mfpu=fpv5-sp-d16 -mfloat-abi=hard -mthumb -nostdlib -T linkerScript.ld -u _printf_float -o "$(BUILD_DIR)/$(TARGET).axf" $(OBJS_SORTED) $(LIBS)
 	@$(MAKE) --no-print-directory post-build
 	
 # Main rules

@@ -22,30 +22,21 @@ bool isLowerVowel(char c) { return c == 'a' || c == 'e' || c == 'i' || c == 'o' 
 
 uint8_t PatternView::tracks() const {
     if (overview) return kOverviewMaxTracks;
-    return wide ? 16 : (mode ? 8 : 4);
+    return mode ? 8 : 4;
 }
 
 void PatternView::patternColumn(uint8_t param, bool firstHeld) {
     if (param < 1 || param > 4) return;
     if (mode == bitOf(param)) {
-        // 0.1.5: the column shown alone, its key again with Pattern held: 8 -> 16 tracks; 0.1.6: 16 -> overview -> 8
-        // (a host before protocol 1.5: 16 -> 8). The stock logic below would leave the view as it is here, so
-        // nothing it did is lost.
-        if (overview) {
-            overview = false;
-            wide = false;
-        } else if (wide) {
-            wide = false;
-            overview = overviewAllowed;
-        } else {
-            wide = true;
-        }
+        // The column shown alone, its key again with Pattern held: 8 tracks -> overview -> 8 tracks (a host before
+        // protocol 1.6: stays at 8). The stock logic below would leave the view as it is here, so nothing it did
+        // is lost. (0.1.5 .. 0.1.7 had a 16-track view between the two.)
+        overview = !overview && overviewAllowed;
         selected[0] = param;
         selected[1] = 0;
         changed = true;
         return;
     }
-    wide = false;
     overview = false;
     // stock setPatternViewMode(param)
     if (selected[0] == 0 || !firstHeld) {
@@ -70,10 +61,9 @@ void PatternView::column(uint8_t param, uint8_t previousColumn) {
     uint8_t count = bitCount(mode);
     if (count > 1) {
         mode = static_cast<uint8_t>(bitOf(param) | (1u << (previousColumn & 3)));
-        wide = false;  // never set with two columns; kept so for safety
-        overview = false;
+        overview = false;  // never set with two columns; kept so for safety
     } else if (count == 1) {
-        mode = bitOf(param);  // one column: 8, 16 tracks or the overview of the new one
+        mode = bitOf(param);  // one column: 8 tracks or the overview of the new one
     }
 }
 
@@ -82,7 +72,6 @@ bool PatternView::patternReleased() {
     bool reset = false;
     if (!changed) {
         mode = 0;
-        wide = false;
         overview = false;
         reset = true;
     } else {
@@ -91,15 +80,6 @@ bool PatternView::patternReleased() {
     selected[0] = 0;
     selected[1] = 0;
     return reset;
-}
-
-WideColumn wideColumn(uint8_t column) {
-    // track 46 px; the cursor frame is track x + 2 .. + 43 (stock: tracksWidth - 5 wide)
-    switch (column) {
-    case 0: return WideColumn{8, 1, 40, 3};    // "C#4" 30 px at 8..38, fill 3..43
-    case 1: return WideColumn{13, 6, 30, 2};   // "01" 20 px at 13..33, fill 8..38
-    default: return WideColumn{2, 0, 42, 4};   // "V100" 40 px at 2..42 ("----" 44 px), fill 2..44
-    }
 }
 
 void shortTrackName(const char* name, char* out, size_t outSize, uint8_t maxChars) {
@@ -157,8 +137,8 @@ struct TierSpec {
     uint8_t minPitch;  // narrowest track this tier is used for
     uint8_t font, advance, rowPitch, slots;
 };
-// Text needs its 3 characters and at least 2 px to the next track's line; the larger fonts keep more air (the
-// 16-track view: 30 px of text in 46 px).
+// Text needs its 3 characters and at least 2 px to the next track's line; the larger fonts keep more air (16
+// tracks: 30 px of text in 46 px).
 constexpr TierSpec kTiers[] = {
     {40, 1, 10, 26, 15},  // large: up to 18 tracks; the stock grid's rows
     {31, 0, 8, 23, 17},   // medium: 19 .. 24 tracks
@@ -190,7 +170,7 @@ OverviewLayout overviewLayout(uint16_t totalTracks) {
     l.slots = t.slots;
     l.cursorSlot = static_cast<uint8_t>(t.slots / 2);
     // headers: "12 Bass" on one line where 8 characters fit (2 digits, a space, 5 of the name: up to 12 tracks);
-    // narrower large tracks: the number over the name, 5 or more characters as in the 16-track view; the smaller
+    // narrower large tracks: the number over the name, 5 or more characters; the smaller
     // tiers: the number alone
     uint8_t chars = static_cast<uint8_t>((l.pitch - 5) / kOverviewHeadAdvance);
     if (chars > kOverviewHeadChars) chars = kOverviewHeadChars;

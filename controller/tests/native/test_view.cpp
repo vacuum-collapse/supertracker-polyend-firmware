@@ -1,5 +1,6 @@
-// Tests of model/StcPatternView: the Pattern screen's view cycle (stock compact view + the 16-track view of 0.1.5 + the
-// overview of 0.1.6 / 0.1.7), the leftmost visible track, the 16-track and overview geometry and the shortened track headers.
+// Tests of model/StcPatternView: the Pattern screen's view cycle (stock compact view + the overview; the 16-track
+// view of 0.1.5 .. 0.1.7 is gone in 0.1.8), the leftmost visible track, the overview geometry and the shortened
+// track headers.
 #include "TestMain.h"
 #include "model/StcEdit.h"
 #include "model/StcPatternView.h"
@@ -26,7 +27,7 @@ TEST(view_stock_cycle_unchanged) {
     // Pattern + Note: 8 tracks, notes only; releasing Pattern keeps it
     v.patternColumn(1, false);
     CHECK_EQ(v.mode, 1);
-    CHECK(!v.wide);
+    CHECK(!v.overview);
     CHECK_EQ(v.tracks(), 8);
     CHECK(!v.patternReleased());
     CHECK_EQ(v.mode, 1);
@@ -40,7 +41,7 @@ TEST(view_stock_cycle_unchanged) {
     v.patternColumn(1, false);
     v.patternColumn(2, true);
     CHECK_EQ(v.mode, 3);
-    CHECK(!v.wide);
+    CHECK(!v.overview);
     CHECK_EQ(v.tracks(), 8);
     // Note held again (Instr still held): stock keeps the pair
     v.patternColumn(1, true);
@@ -63,91 +64,71 @@ TEST(view_stock_cycle_unchanged) {
     CHECK_EQ(v.mode, 0);
 }
 
-TEST(view_wide_step) {
-    // 0.1.5's cycle 8 <-> 16, unchanged with a host before protocol 1.5 (no overview)
+TEST(view_without_overview) {
+    // a host before protocol 1.6 (no overview): Pattern + the shown column's key again leaves the 8-track view
     PatternView v;
     v.overviewAllowed = false;
-    // Pattern + Note: 8 tracks; Pattern + Note again: 16 tracks, still notes only
     patternTap(v, 0);
     CHECK_EQ(v.tracks(), 8);
     patternTap(v, 0);
-    CHECK(v.wide);
+    CHECK(!v.overview);
     CHECK_EQ(v.mode, 1);
-    CHECK_EQ(v.tracks(), 16);
-    CHECK_EQ(v.gridValue(), kViewWideBit | 1);
+    CHECK_EQ(v.tracks(), 8);
+    CHECK_EQ(v.gridValue(), 1);
     CHECK(v.shows(0));
     CHECK(!v.shows(1) && !v.shows(2) && !v.shows(3));
-    // and again: back to 8
-    patternTap(v, 0);
-    CHECK(!v.wide);
+    // Note tapped while Pattern stays held: still 8, and the view stays after the release
+    v.patternColumn(1, true);
+    v.patternColumn(1, true);
+    CHECK(!v.patternReleased());
     CHECK_EQ(v.tracks(), 8);
-    // Note tapped twice while Pattern stays held does the same
-    v.patternColumn(1, true);
-    CHECK(v.wide);
-    v.patternColumn(1, true);
-    CHECK(!v.wide);
-    v.patternColumn(1, true);
-    CHECK(v.wide);
-    CHECK(!v.patternReleased());  // a column key went with the hold: the view stays
-    CHECK_EQ(v.tracks(), 16);
-    // a column key alone in the 16-track view: that column, still 16 tracks
+    // a column key alone: that column on 8 tracks
     v.column(2, 0);
-    CHECK(v.wide);
     CHECK_EQ(v.mode, 2);
     CHECK(v.shows(1) && !v.shows(0));
     v.column(4, 1);
-    CHECK_EQ(v.gridValue(), kViewWideBit | 8);
-    v.column(1, 3);
-    CHECK_EQ(v.gridValue(), kViewWideBit | 1);
-    // Pattern + another column: the stock 8-track view of that column
-    patternTap(v, 1);
-    CHECK(!v.wide);
-    CHECK_EQ(v.mode, 2);
-    CHECK_EQ(v.tracks(), 8);
-    // Pattern + Instr again: 16 tracks of instruments
-    patternTap(v, 1);
-    CHECK(v.wide);
-    CHECK_EQ(v.mode, 2);
-    // Pattern alone: back to the 4-track view, the 16-track flag gone
+    CHECK_EQ(v.gridValue(), 8);
+    // Pattern alone: back to the 4-track view
     CHECK(v.patternReleased());
-    CHECK(!v.wide);
     CHECK_EQ(v.gridValue(), 0);
-    // from the 4-track view one Pattern + column is the 8-track view, never 16 at once
-    patternTap(v, 0);
-    CHECK(!v.wide);
-    // Pattern held: Note (16 tracks), then Instr with Note still held: the stock two-column 8-track view
+    CHECK_EQ(v.tracks(), 4);
+    // two columns: the stock 8-track view
     v.patternColumn(1, false);
-    CHECK(v.wide);
     v.patternColumn(2, true);
-    CHECK(!v.wide);
     CHECK_EQ(v.mode, 3);
     CHECK_EQ(v.tracks(), 8);
-    // two columns are never 16 tracks
     v.patternColumn(1, true);
-    CHECK(!v.wide);
     CHECK_EQ(v.mode, 3);
 }
 
 TEST(view_overview_step) {
-    // 0.1.6: 8 -> 16 -> overview -> 8 with Pattern + the shown column's key
+    // 0.1.8: 8 -> overview -> 8 with Pattern + the shown column's key (no 16-track view in between)
     PatternView v;
     CHECK(v.overviewAllowed);
+    // from the 4-track view one Pattern + column is the 8-track view, never the overview at once
     patternTap(v, 0);
+    CHECK(!v.overview);
     CHECK_EQ(v.tracks(), 8);
     patternTap(v, 0);
-    CHECK(v.wide && !v.overview);
-    CHECK_EQ(v.tracks(), 16);
-    patternTap(v, 0);
-    CHECK(v.overview && !v.wide);
+    CHECK(v.overview);
     CHECK_EQ(v.mode, 1);
     CHECK_EQ(v.tracks(), kOverviewMaxTracks);
-    CHECK(v.shows(0) && !v.shows(1));  // edits as the 16-track view of its column
-    CHECK_EQ(v.gridValue(), 1);         // cTracker is hidden: no wide bit
+    CHECK(v.shows(0) && !v.shows(1));  // edits as the 8-track view of its column
+    CHECK_EQ(v.gridValue(), 1);         // the stock value: nothing but column bits ever reaches cTracker
     patternTap(v, 0);
-    CHECK(!v.overview && !v.wide);
+    CHECK(!v.overview);
     CHECK_EQ(v.tracks(), 8);
-    // held Pattern, the key four times: 16, overview, 8, 16
+    // no view has any other track count
+    for (int i = 0; i < 6; ++i) {
+        patternTap(v, 0);
+        CHECK(v.tracks() == 8 || v.tracks() == kOverviewMaxTracks);
+        CHECK_EQ(v.overview, i % 2 == 0);
+    }
+    // held Pattern, the key three times: overview, 8, overview
     v.patternColumn(1, true);
+    CHECK(v.overview);
+    v.patternColumn(1, true);
+    CHECK(!v.overview);
     v.patternColumn(1, true);
     CHECK(v.overview);
     CHECK(!v.patternReleased());  // the view stays after the release
@@ -161,34 +142,40 @@ TEST(view_overview_step) {
     CHECK(v.overview && v.mode == 1);
     // Pattern + another column: the stock 8-track view of it
     patternTap(v, 2);
-    CHECK(!v.overview && !v.wide);
+    CHECK(!v.overview);
     CHECK_EQ(v.mode, 4);
-    // back to the overview of FX1, then Pattern alone: the 4-track view, overview gone
-    patternTap(v, 2);
+    CHECK_EQ(v.tracks(), 8);
+    // the overview of FX1, then Pattern alone: the 4-track view, overview gone
     patternTap(v, 2);
     CHECK(v.overview);
     CHECK_EQ(v.mode, 4);
     CHECK(v.patternReleased());
-    CHECK(!v.overview && !v.wide);
+    CHECK(!v.overview);
     CHECK_EQ(v.tracks(), 4);
+    CHECK_EQ(v.gridValue(), 0);
     // a second held column in the overview: the stock two-column 8-track view
     patternTap(v, 0);
     patternTap(v, 0);
     v.patternColumn(1, false);
+    CHECK(!v.overview);          // (the key again: 8 tracks)
+    v.patternColumn(1, true);
     CHECK(v.overview);
     v.patternColumn(2, true);
     CHECK(!v.overview);
     CHECK_EQ(v.mode, 3);
+    CHECK_EQ(v.tracks(), 8);
     v.patternReleased();
-    // the host drops to 1.4 while the overview shows: the screen turns it off; the cycle is 8 <-> 16 again
+    // the host drops below 1.6 while the overview shows: the next key press leaves it, and it does not come back
     PatternView w;
     patternTap(w, 0);
     patternTap(w, 0);
+    CHECK(w.overview);
     w.overviewAllowed = false;
     patternTap(w, 0);
-    CHECK(!w.overview && !w.wide);
+    CHECK(!w.overview);
     patternTap(w, 0);
-    CHECK(w.wide);
+    CHECK(!w.overview);
+    CHECK_EQ(w.tracks(), 8);
 }
 
 TEST(view_overview_layout) {
@@ -224,8 +211,9 @@ TEST(view_overview_layout) {
         CHECK(l.headChars >= 3 && l.headChars <= kOverviewHeadChars);
         CHECK(l.headChars * kOverviewHeadAdvance <= l.pitch - 2);    // the header tag inside the track
     }
-    // the 16-track view's place of the text with 16 tracks, and text for every track count the overview shows
-    CHECK_EQ(overviewLayout(16).textX, wideColumn(0).textX);
+    // 16 tracks of 46 px: the text 8 px from the track's line; text for every track count the overview shows
+    CHECK_EQ(overviewLayout(16).pitch, 46);
+    CHECK_EQ(overviewLayout(16).textX, 8);
     for (uint16_t n = 1; n <= kOverviewMaxTracks; ++n) CHECK(overviewLayout(n).tier != kOverviewBlocks);
 }
 
@@ -270,7 +258,7 @@ TEST(view_overview_header) {
     for (uint16_t n = 1; n <= 32; ++n) {
         OverviewLayout l = overviewLayout(n);
         CHECK_EQ(l.headMode, n <= 12 ? kOverviewHeadLine : (n <= 18 ? kOverviewHeadTwoLines : kOverviewHeadNumber));
-        if (l.headMode == kOverviewHeadTwoLines) CHECK(l.headChars >= kWideNameChars);  // as the 16-track view
+        if (l.headMode == kOverviewHeadTwoLines) CHECK(l.headChars >= 5);
     }
     // the overview's tracks: the stock leftmost-visible rule with 32 (scrolls by one at the edges)
     CHECK_EQ(firstVisibleFor(31, 0, 32, 40), 0);
@@ -285,7 +273,7 @@ TEST(view_first_visible) {
     CHECK_EQ(firstVisibleFor(4, 0, 4, 24), 1);
     CHECK_EQ(firstVisibleFor(2, 5, 4, 24), 2);
     CHECK_EQ(firstVisibleFor(23, 0, 4, 24), 20);
-    // 16 tracks: fewer tracks than that = 0
+    // 16 visible (the pattern window's width): fewer tracks than that = 0
     for (uint16_t total : {1, 5, 12, 16}) {
         for (uint16_t c = 0; c < total; ++c) CHECK_EQ(firstVisibleFor(c, 0, 16, total), 0);
         CHECK_EQ(firstVisibleFor(0, 7, 16, total), 0);  // a first track left from a narrower view
@@ -319,28 +307,9 @@ TEST(view_first_visible) {
     }
 }
 
-TEST(view_wide_geometry) {
-    CHECK_EQ(kWideTrackWidth, 46);
-    // 16 tracks fit between the row numbers
-    CHECK(kGridRowNumbers + kWideTracks * kWideTrackWidth <= kGridWidth - kGridRowNumbers);
-    const uint8_t chars[4] = {3, 2, 4, 4};
-    for (uint8_t c = 0; c < 4; ++c) {
-        WideColumn w = wideColumn(c);
-        CHECK_EQ(w.chars, chars[c]);
-        // the text (10 px per character) inside the track, right of its line
-        CHECK(w.textX >= 2);
-        CHECK(w.textX + 10 * w.chars <= kWideTrackWidth);
-        // the fill (from track x + 2) covers the text and stays inside the track
-        CHECK(2 + w.selX <= w.textX);
-        CHECK(2 + w.selX + w.selW >= w.textX + 10 * w.chars);
-        CHECK(2 + w.selX + w.selW <= kWideTrackWidth);
-    }
-    // the shortened headers fit 44 px of 8 px characters
-    CHECK(kWideNameChars * 8 <= kWideTrackWidth - 2);
-}
-
 TEST(view_short_track_names) {
-    char out[kWideNameChars + 1];
+    constexpr uint8_t kNameChars = 5;
+    char out[kNameChars + 1];
     struct Case {
         const char* in;
         const char* want;
@@ -351,13 +320,13 @@ TEST(view_short_track_names) {
         {"Audio", "Audio"},    {"Outro FX", "OtrFX"}, {"A B C D E F", "ABCDE"},
     };
     for (auto& k : cases) {
-        shortTrackName(k.in, out, sizeof out, kWideNameChars);
+        shortTrackName(k.in, out, sizeof out, kNameChars);
         CHECK_STR(out, k.want);
     }
     // small buffers are respected
     char small[3];
-    shortTrackName("Chords", small, sizeof small, kWideNameChars);
+    shortTrackName("Chords", small, sizeof small, kNameChars);
     CHECK_STR(small, "Ch");
-    shortTrackName(nullptr, out, sizeof out, kWideNameChars);
+    shortTrackName(nullptr, out, sizeof out, kNameChars);
     CHECK_STR(out, "");
 }

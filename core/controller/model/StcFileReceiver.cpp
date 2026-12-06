@@ -16,14 +16,13 @@ uint32_t crc32Update(uint32_t crc, const uint8_t* data, size_t len) {
     return ~crc;
 }
 
-bool FileReceiver::validName(const char* name) {
-    if (name == nullptr) return false;
+bool FileReceiver::validName(const char* name, const char* prefix) {
+    if (name == nullptr || prefix == nullptr) return false;
     size_t n = strlen(name);
-    static const char kPrefix[] = "PolyendTrac";
     static const char kSuffix[] = ".ptf";
-    const size_t np = sizeof(kPrefix) - 1, ns = sizeof(kSuffix) - 1;
+    const size_t np = strlen(prefix), ns = sizeof(kSuffix) - 1;
     if (n > kFileName || n < np + ns) return false;
-    if (strncmp(name, kPrefix, np) != 0) return false;
+    if (strncmp(name, prefix, np) != 0) return false;
     if (strcmp(name + n - ns, kSuffix) != 0) return false;
     for (size_t i = 0; i < n; ++i) {
         char c = name[i];

@@ -318,19 +318,19 @@ void PatternModule::start(uint32_t options)
     selectState = 1;
     selecting = false;
     selectColumn = false;
-    // the overview (0.1.7) needs a host with protocol 1.6; a view kept from a session with one falls back to 16
+    // the overview (0.1.7) needs a host with protocol 1.6; a view kept from a session with one falls back to
+    // the 8-track view of its column
     view.overviewAllowed = m.overviewSupported();
     if (view.overview && !view.overviewAllowed)
     {
         view.overview = false;
-        view.wide = true;
     }
     overviewShown = false;
     overviewAsked = false;
     lastMuteBank = 0xFFFF;
     StcOverviewGrid::invalidate();
     focusOnActual();
-    updateWindow(); // the visible tracks inside the window before the first grid (16 tracks need all of it)
+    updateWindow(); // the visible tracks inside the window before the first grid
     updateOverviewRequest();
 
     // bits set while another screen was shown are stale: redraw from the model
@@ -744,7 +744,7 @@ void PatternModule::onColumnKey(uint8_t col, uint8_t state)
 
         if (ui->isButtonPressed(interfaceButtonPattern))
         {
-            setViewMode((uint8_t)(col + 1)); // Pattern + column key: compact 8-track view; again: 16 tracks
+            setViewMode((uint8_t)(col + 1)); // Pattern + column key: compact 8-track view; again: the overview
         }
         else
         {
@@ -1017,9 +1017,8 @@ void PatternModule::update()
     followPlayhead();
     if (view.overview && !m.overviewSupported())
     {
-        // the host went back to a protocol before 1.5 (a resync): the 16-track view instead
+        // the host went back to a protocol without the overview (a resync): the 8-track view instead
         view.overview = false;
-        view.wide = true;
         focusOnActual();
         gridDirty = true;
     }
@@ -1396,7 +1395,7 @@ void PatternModule::publishDebug()
     d.editMode = editMode;
     d.micVol = micVol;
     d.viewMode = view.mode;
-    d.wideView = view.wide;
+    d.wideView = 0;
     d.overview = view.overview;
     d.overviewTier = overviewGrid.lay.tier;
     d.overviewSlots = overviewGrid.lay.slots;

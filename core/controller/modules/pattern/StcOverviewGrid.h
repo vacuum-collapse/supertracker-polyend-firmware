@@ -36,7 +36,7 @@ struct OverviewGridData
     uint32_t atlasAddr;
 };
 
-// The Pattern screen's overview (firmware 0.1.7): the 16-track view with every track of the song (up to 32) side by
+// The Pattern screen's overview (firmware 0.1.7): every track of the song (up to 32) side by
 // side. Same parts as the stock grid (libs/NewDisplay/tracker.cpp) in the same colours (patternTrackerColors): the
 // row-number columns, shaded beat rows, track lines, header tags (muted tracks dark), the playhead band, the cursor
 // cell's fill and frame, the selection, the bottom shadow; rows scroll under the cursor row in the middle.

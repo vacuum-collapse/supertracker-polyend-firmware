@@ -18,4 +18,14 @@
 #define CONTROLLER_VERSION_STRING                                                                                \
     CONTROLLER_STR(CONTROLLER_VER_MAJOR) "." CONTROLLER_STR(CONTROLLER_VER_MINOR) "." CONTROLLER_STR(CONTROLLER_VER_PATCH)
 
+// The version as HELLO_ACK.fwVersion reports it: the version, then the device suffix of model/StcDevice.h
+// ("0.1.8" on the Original Tracker, "0.1.8-plus", "0.1.8-mini").
+#if defined(TRACKER_MINI)
+#define CONTROLLER_LINK_VERSION_STRING CONTROLLER_VERSION_STRING "-mini"
+#elif defined(PLATFORM_IMX)
+#define CONTROLLER_LINK_VERSION_STRING CONTROLLER_VERSION_STRING "-plus"
+#else
+#define CONTROLLER_LINK_VERSION_STRING CONTROLLER_VERSION_STRING
+#endif
+
 #endif /* CONTROLLER_APP_VERSION_H_ */

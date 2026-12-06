@@ -3,6 +3,7 @@
 #include "app/DeviceSettings.h"
 #include "app/SystemActions.h"
 #include "app/Version.h"
+#include "model/StcDevice.h"
 #include "ui/Interface.h"
 #include "ui/TitleBar.h"
 
@@ -156,9 +157,10 @@ void DeviceModule::start(uint32_t options)
 
     snprintf(about,
              sizeof(about),
-             "SuperTracker Controller\nFirmware %s\nBuild %s\n\nOriginal Polyend Tracker\nBased on Tracker CE",
+             "SuperTracker Controller\nFirmware %s\nBuild %s\n\n%s\nBased on Tracker CE",
              CONTROLLER_VERSION_STRING,
-             platform->getSystemInfo()->buildId);
+             platform->getSystemInfo()->buildId,
+             kDeviceName);
 
     titleBar->setTitle("Device");
     titleBar->setCentreText("");
@@ -249,7 +251,8 @@ void DeviceModule::scanFirmware()
     }
 
     FileSystem* fs = platform->getFileSystem();
-    // stock filter (SD.cpp enListFileFilter_firmware): .ptf files of 15+ characters starting "PolyendTrac"
+    // stock filter (SD.cpp enListFileFilter_firmware): .ptf files whose name starts with the device's prefix
+    // ("PolyendTrac" on the Original, "TrackerPlus", "TrackerMini": model/StcDevice.h kFirmwarePrefix)
     int count = fs->createFilesList(
       kFirmwareDir, 0, firmwareNames, kMaxFirmwareFiles, 6000, FileSystem::enListFileFilter_firmware);
     firmwareScanned = true;

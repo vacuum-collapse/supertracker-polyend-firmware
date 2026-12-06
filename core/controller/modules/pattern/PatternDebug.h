@@ -36,8 +36,8 @@ struct PatternDebug
     uint8_t shiftMode;       // 32 0 normal, 1 mute labels, 2 arm labels
     uint8_t lastFxType;      // 33
     uint16_t pendingLength;  // 34 0xFFFF none
-    uint8_t wideView;        // 36 the 16-track view (0.1.5)
-    uint8_t overview;        // 37 the overview (0.1.6; 0.1.7: the 16-track look with every track)
+    uint8_t wideView;        // 36 always 0 (the 16-track view of 0.1.5 .. 0.1.7; kept for the layout)
+    uint8_t overview;        // 37 the overview (0.1.6; 0.1.7: every track, notes as text)
     uint8_t overviewTier;    // 38 OverviewTier: 0 large, 1 medium, 2 small text, 3 blocks
     uint8_t overviewSlots;   // 39 row slots (slot 0 under the headers)
     uint8_t overviewTracks;  // 40 tracks the overview shows side by side

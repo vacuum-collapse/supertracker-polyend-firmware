@@ -440,7 +440,7 @@ void StcOverviewGrid::update()
     const uint8_t inset = L.tier == kOverviewLarge ? 2 : 1; // frame: from the track's line
     const int16_t frameW = (int16_t)(L.pitch - 2 * inset - 1);
     // the fill under the text: 40 px around the 30 px of text as stock (in the middle of the 8-track view's frame,
-    // the whole frame in the 16-track view); tracks narrower than 70 px: the whole frame, no thin gaps beside it
+    // the whole frame at 16 tracks); tracks narrower than 70 px: the whole frame, no thin gaps beside it
     int16_t fillX = (int16_t)(L.textX - 5), fillW = (int16_t)(kOverviewNoteChars * L.advance + 10);
     if (L.pitch < 70)
     {

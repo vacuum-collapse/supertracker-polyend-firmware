@@ -122,9 +122,20 @@ int main(void)
 
     Usb* usb = platform.getUsb();
 
+#ifdef CONTROLLER_FW
+    // SuperTracker controller: the USB serial function is the link to the host (usb/controller_com.c) and is
+    // always in the configuration, next to USB-MIDI; no USB audio. The debug console gets no port.
+    usb->setClassState(Usb::ClassType::kSerial, true);
+    usb->setClassState(Usb::ClassType::kAudioIn, false);
+    usb->setClassState(Usb::ClassType::kAudioOut, false);
+    usb->setClassState(Usb::ClassType::kStorage, false);
+#endif
+
     usb->init();
 
+#ifndef CONTROLLER_FW
     DbgConsole_Init(kSerialManager_UsbVirtualControllerEhci0, 0, kSerialPort_Virtual, 0);
+#endif
 
     LOG("Started successfully.\n");
 

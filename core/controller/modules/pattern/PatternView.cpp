@@ -73,12 +73,6 @@ void PatternModule::buildGrid()
         bool exists = abs < total;
         g.inactive[i] = exists && (m.tracks[abs].flags & TrackFlags::MUTE) ? 1 : 0;
         g.tracksNames[i] = exists ? m.tracks[abs].name : "";
-        if (exists && view.wide)
-        {
-            // 16 tracks (0.1.5): 46 px per track, the header shortened to 5 characters ("Track 13" -> "Trc13")
-            shortTrackName(m.tracks[abs].name, wideNames[i], sizeof wideNames[i], kWideNameChars);
-            g.tracksNames[i] = wideNames[i];
-        }
 
         for (uint8_t j = 0; j < 15; j++)
         {
@@ -157,7 +151,7 @@ void PatternModule::hideGridControls()
     overviewShown = false;
 }
 
-// The overview (0.1.7): every track (up to 32 from the leftmost visible one) in the look of the 16-track view, the
+// The overview (0.1.7): every track (up to 32 from the leftmost visible one) side by side, the
 // rows around the cursor (which rides the playhead while playing out of edit mode), the note of each step from the
 // model.
 void PatternModule::buildOverview()
@@ -636,8 +630,8 @@ void PatternModule::unfocusPattern()
 }
 
 //==================================================================================================
-// compact view (setPatternViewMode / changePatternViewMode; the logic is model/StcPatternView, with the 16-track
-// step of 0.1.5 and the overview of 0.1.6: Pattern held + the key of the one column shown, again)
+// compact view (setPatternViewMode / changePatternViewMode; the logic is model/StcPatternView, with the overview:
+// Pattern held + the key of the one column shown, again)
 void PatternModule::setViewMode(uint8_t param)
 {
     if (param == 0)
@@ -651,7 +645,7 @@ void PatternModule::setViewMode(uint8_t param)
     }
     bool firstHeld = view.selected[0] > 0 &&
                      ui->isButtonPressed((uint8_t)(interfaceButtonNote - 1 + view.selected[0]));
-    view.overviewAllowed = hostModel().overviewSupported(); // 0.1.6: 16 -> overview needs protocol 1.5
+    view.overviewAllowed = hostModel().overviewSupported(); // 8 tracks -> overview needs protocol 1.6
     view.patternColumn(param, firstHeld);
     focusOnActual();
     gridDirty = true;

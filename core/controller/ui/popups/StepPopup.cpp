@@ -400,3 +400,20 @@ void StepPopup::lightPads(uint8_t level) const
 }
 
 } // namespace stc
+
+#ifdef TRACKER_MINI
+// Tracker Mini build of the shared note grid (libs/NewDisplay/notePopout.cpp): there it marks the 8 pads of the
+// stock Mini's on-screen keyboard, counted with these two functions from the pad given as the control's value
+// (the stock ones are in core/interface/core/interfacePopups.cpp, which the controller does not build). The
+// controller's popup marks one pad, the selected one, as on the Original: all 8 marks land on that pad.
+int padToNoteIdx(int pad)
+{
+    return pad * 8;
+}
+
+int noteToPadIdx(int noteIdx)
+{
+    int pad = noteIdx / 8;
+    return pad < 0 ? 0 : (pad > 47 ? 47 : pad);
+}
+#endif

@@ -16,6 +16,9 @@ void PlatformImpl::init()
     uartMidi.init();
     fileSystem.init();
     configManager.init(&fileSystem);
+#ifdef CONTROLLER_FW
+    controllerStore.init(&fileSystem);
+#endif
 }
 
 void PlatformImpl::update()
@@ -204,3 +207,15 @@ Usb* PlatformImpl::getUsb()
 {
     return (Usb*)&usb;
 }
+
+#ifdef CONTROLLER_FW
+HostSerial* PlatformImpl::getHostSerial()
+{
+    return &hostSerial;
+}
+
+ConfigManager* PlatformImpl::getControllerStore()
+{
+    return &controllerStore;
+}
+#endif

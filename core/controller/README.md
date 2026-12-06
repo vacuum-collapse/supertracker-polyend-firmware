@@ -1,20 +1,25 @@
-# SuperTracker controller firmware (Original Tracker)
+# SuperTracker controller firmware
 
-A build flavour of the Community Edition firmware that turns the Original Polyend Tracker (MK66) into a USB
-controller for SuperTracker. Link protocol: `controller/protocol/protocol.json` (the wire format, a copy of the
+A build flavour of the Community Edition firmware that turns a Polyend Tracker into a USB controller for
+SuperTracker: the Original Tracker (MK66), and from 0.1.8 the Tracker+ and the Tracker Mini (i.MX RT; section
+"Devices"). Link protocol: `controller/protocol/protocol.json` (the wire format, a copy of the
 one in the SuperTracker repository, where `docs/polyend/PROTOCOL.md` and `docs/polyend/PLAN.md` describe it).
 `PAGES.md` and `STOCK_UI_REFERENCE` named below and in source comments are notes in that repository's
 `docs/polyend/` too: the pages the host sends, and a description of the Community Edition interface written from
 this repository's own source (`core/interface/`, `core/libs/NewDisplay/`).
 
 ```
-make controller NPROC=8 TOOLCHAIN=<path>/arm-none-eabi-   # -> build/PolyendTracker_STC_0.1.7.ptf
+make controller NPROC=8 TOOLCHAIN=<path>/arm-none-eabi-               # -> build/PolyendTracker_STC_0.1.8.ptf
+make controller DEVICE=plus NPROC=8 TOOLCHAIN=<path>/arm-none-eabi-   # -> build/TrackerPlus_STC_0.1.8.ptf
+make controller DEVICE=mini NPROC=8 TOOLCHAIN=<path>/arm-none-eabi-   # -> build/TrackerMini_STC_0.1.8.ptf
 controller/tests/native/run.sh                            # native tests of the link and model code
 ```
 
 `make controller` builds `core/` with `FLAVOUR=CONTROLLER` into `core/build-MK66-ORIGINAL-CONTROLLER/` and
 `platforms/mk66` into `platforms/mk66/build-controller/`, with `-DCONTROLLER_FW` and the `CONTROLLER_VER_*` numbers
-from `version.mk`. `make original` is unchanged (its image is byte-identical to the one before this flavour).
+from `version.mk`; `DEVICE=plus` / `DEVICE=mini` build `core/build-IMX-<PLUS|MINI>-CONTROLLER/` and
+`platforms/imx/build-<PLUS|MINI>-controller/`. `make original`, `make plus` and `make mini` build Tracker CE as
+before (the controller's changes to shared files are inside `#ifdef CONTROLLER_FW`).
 The version numbers reach the objects as `-D` flags, which make does not track: `make controller` keeps them in
 `core/build-MK66-ORIGINAL-CONTROLLER/controller-version.stamp` and touches `app/Version.h` when they changed, so every
 object that shows the version is rebuilt (0.1.1 and earlier needed a clean build after a version bump). The build id
@@ -25,6 +30,55 @@ The core library of this flavour compiles only `core/controller/`, the display s
 `libs/FT812`, `libs/fonts`, `libs/images`, `libs/ElapsedMillis`) and `source/Themes.cpp`,
 `source/mtPadsBacklight.cpp`, `source/util_string.cpp` (list in `core/makefile`, `CONTROLLER_SHARED_SRCS`). No audio
 engine, sequencer, synths, sample editor effects, file manager, exporter or stock interface modules.
+
+## Devices
+
+| | Original Tracker | Tracker+ | Tracker Mini |
+|---|---|---|---|
+| `make controller` | (default) | `DEVICE=plus` | `DEVICE=mini` |
+| Image | `PolyendTracker_STC_<v>.ptf` | `TrackerPlus_STC_<v>.ptf` | `TrackerMini_STC_<v>.ptf` |
+| Processor, platform layer | MK66FX1M0 (Cortex-M4), `platforms/mk66` (Teensy core) | i.MX RT1051 (Cortex-M7), `platforms/imx` (NXP SDK) | as Tracker+, `-DTRACKER_MINI` |
+| Image address | flash from 0 (own boot-loader processor) | QSPI flash from 0x60030000 | QSPI flash from 0x60020000 |
+| RAM for the firmware | 256 KB in two blocks (the model in the upper one, `mk66fx1m0_controller.ld`) | 352 KB data RAM in one block (stock linker script) | as Tracker+ |
+| Display | 800 x 480, FT81x over SPI | the same (`kConfig800_480`) | the same (smaller panel, same resolution) |
+| Buttons | 33 (ids 0..32) | the same | 8 screen keys, Note / Instr / FX1 / FX2, Play, Rec, Copy, Insert, Delete, Shift, arrows + middle key, Menu, Fn1..Fn4, +10 / +1 / -1 / -10 |
+| Pads and pad LEDs | 48 | 48 | none |
+| Jog wheel | quadrature encoder | quadrature encoder (ENC1) | none: the value keys |
+| USB | Teensy composite device, CDC serial always there (16D0:0E9F) | NXP composite device; the controller turns the CDC function on and USB audio off (16D0:1119) | the same (16D0:1118) |
+| Controller settings | EEPROM from byte 512 | file `/stcControllerConfig` on the SD card | the same |
+| Firmware files | `/Firmware/PolyendTrac*.ptf` | `/Firmware/TrackerPlus*.ptf` | `/Firmware/TrackerMini*.ptf` |
+| HELLO_ACK | `fwVersion` "0.1.8", caps PADS LEDS JOG DISPLAY [SD] | "0.1.8-plus", the same caps | "0.1.8-mini", caps JOG DISPLAY [SD] |
+| Battery | none | none | fuel gauge; empty battery powers the Mini down as in stock |
+| Audio | not started; no synth libraries | not started; the precompiled `synth/lib` libraries are not linked | the same |
+
+`model/StcDevice.h` holds what the controller code needs to know of this (`kDevice`, `kDeviceName`,
+`kDeviceVersionSuffix`, `kFirmwarePrefix`, `kDeviceHasPads`). The screens are the same on all three: the panel is
+800 x 480 everywhere.
+
+**Tracker Mini keys** (`model/StcMiniKeys`, used by `app/InputRouting.cpp`; native tests `test_minikeys.cpp`): the
+Mini's own keys become the Original's inputs before they reach the Interface.
+
+| Mini key | Is | With Shift |
+|---|---|---|
+| Fn1 | Pattern (also as the held key of the pattern views: Fn1 + Note) | Song |
+| Fn2 | Instrument (the Original's Params key) | Sample Loader |
+| Fn3 | Sample Playback | File |
+| Fn4 | Master | Plug-ins (the Original's Perform key) |
+| Menu | Config | Device screen (the Original's Shift + Config) |
+| +10, +1, -1, -10 | the jog wheel by that many steps, on press and on hold | the same (Shift goes to the jog acceleration) |
+| middle key, Game | not used | |
+
+A screen opened with a Shift combination gets `SCREEN.flags` SHIFT, as Shift + a module key does on the Original.
+Notes are entered with the value keys on the note column in edit mode, or in the note popup (hold Note; arrows and
+value keys move in the grid). Sample Editor and Sample Recorder have no key on the Mini; the host can open them
+(SCREEN_SET). Pad-only gestures (playing notes on the pads, pad shortcuts in popups and the text keyboard) are not
+available; the text keyboard works with the arrows and the screen keys.
+
+**What was tested.** The Original Tracker is the author's daily device. The Tracker+ and Mini builds were run in
+emulators of those devices only (boot, display, keys, jog / value keys, pads and pad LEDs on the Tracker+, USB
+enumeration and a session with a scripted host, firmware file transfer to the SD card and the hand-over to the boot
+loader up to the reset). They were never run on real hardware. The emulators and their test scripts are not part of
+this repository.
 
 ## Directories
 
@@ -50,6 +104,13 @@ Teensy reset -> `usb_init()` -> static constructors -> `setup()` (platforms/mk66
 `initHardware()` (stock bring-up; under `CONTROLLER_FW` no I2S/DMA and no codec init, audio output enable held low,
 radio reset sequence kept, jog polled every 10 ms) -> `startDisplay()` (logo) -> `TrackerImpl::init()`.
 
+Tracker+ / Mini: `main()` (platforms/imx `PlatformTrackerIMX.cpp`): board, clocks, `usb->setClassState()` (serial
+on, audio in / out and storage off), `usb->init()` (no debug console: its USB port is the host link) ->
+`initHardware()` (stock bring-up; under `CONTROLLER_FW` `audioHardware.init()` is left out: no SAI / DMA, codec not
+initialised, output amplifier kept disabled; Tracker+: jog polled every 10 ms) -> `startDisplay()` ->
+`platform.init()` -> `TrackerImpl::init()`; the loop calls `usb->update()` (the USB stack's task and
+`usb/controller_com.c`), `updateHardware()`, `platform.update()`, `TrackerImpl::update()`.
+
 `TrackerImpl::update()` (`app/ControllerApp.cpp`), every pass of `loop()`:
 
 1. `hostLinkGlue.poll()` - serial -> link -> model, `model.tick()`
@@ -69,11 +130,17 @@ which allocates the names when the list is (re)scanned.
 - `HostSerial* Platform::getHostSerial()`: the USB CDC serial port. Every call returns at once:
   `available()`, `read(buf, max)`, `writeAvailable()` (upper bound), `write(buf, len)` (returns what it took; 0
   when the host does not read), `flush()` (send the partial packet now), `configured()`, `connected()` (DTR),
-  `serialNumber()` (the USB iSerialNumber as a number; 0 in the emulator).
+  `serialNumber()` (the USB iSerialNumber as a number; 0 in the emulator, and 0 on the Tracker+ and Mini, whose
+  device descriptor has no serial number string). MK66: the Teensy `Serial` port (`HostSerialImpl`). i.MX RT:
+  `platforms/imx/usb/controller_com.c`, which takes the place of `virtual_com.c` (the debug console's port): a 4 KB
+  receive ring (the OUT endpoint is re-armed only while a whole packet fits: USB flow control), an 8 KB send ring
+  sent in transfers of up to 2 KB with a zero-length packet after a full one; `write()` takes nothing while the
+  host has not raised DTR.
 - `ConfigManager* Platform::getControllerStore()`: EEPROM from byte 512 on (address 0 = byte 512, 3584 bytes).
   Bytes 0..511 belong to the stock firmware: byte 0 is the power/start state, handled by the platform as in stock;
   10..258 the stock config. The controller never writes them. `DeviceSettings` keeps a 16-byte block at 512
-  (magic `STC1`, display and pads brightness).
+  (magic `STC1`, display and pads brightness). Tracker+ / Mini: the file `/stcControllerConfig` on the SD card (no EEPROM
+  there; Tracker CE's own `/trackerConfig` is not touched); without a card the defaults apply and nothing is saved.
 
 ## Module API (`ui/ModuleBase.h`, `ui/Interface.h`)
 
@@ -287,39 +354,32 @@ at most 1 s), so a late playhead `TRANSPORT` does not move the cursor, and for 5
 the stopped `TRANSPORT`) a `CURSOR_SET` to another row than the stop row is ignored (on top of the model's 300 ms
 guard after a local move). 0.1.0: Play = row 0, Shift + Play = cursor row.
 
-## Pattern screen: views, 16 tracks (0.1.5)
+## Pattern screen: views (0.1.8)
 
 The stock views stay: 4 tracks with Note / Instr / FX1 / FX2, and
 Pattern held + column key(s) = 8 tracks with the 1 or 2 chosen columns (releasing Pattern keeps it, tapping Pattern
-alone goes back to 4 tracks). New step: Pattern held + the key of the column the 8-track view shows alone, again
-(e.g. Pattern + Note twice, with or without releasing Pattern in between) = 16 tracks of that one column (notes only
-for Note); the same again = 8 tracks. A column key alone in the 16-track view shows that column on 16 tracks (as the
-stock one-column view does on 8); Pattern + another column or a second held column = the stock 8-track view;
-Pattern alone = 4 tracks. The stock logic did nothing on that repeated key, so every stock step is reached as
-before. The view is module state, kept across screens like the others. Logic and maths in `model/StcPatternView`
-(`PatternView`: stock setPatternViewMode / changePatternViewMode + the wide flag, `firstVisibleFor` = stock
-focusOnActual for 4 / 8 / 16, `wideColumn`, `shortTrackName`; native tests `test_view.cpp`). Drawing: the grid
-control value gets bit `kViewWideBit` (0x10); `cTracker` (libs/NewDisplay/tracker.cpp, `#ifdef CONTROLLER_FW` only,
-the stock build is unchanged) then draws 16 tracks of 46 px ((800 - 2 x 27) / 16) with the stock 17 px grid font (10
-px per character: note 3, instrument 2, FX 4 characters, each with its own text offset and cursor / selection fill),
-12 / 8 tracks when a step popup covers the right side, and the track headers in the 12 px font, shortened by the
-screen to 5 characters (spaces and lower-case vowels after the first letter dropped, then trailing digits kept:
-"Chords" -> "Chrds", "Track 13" -> "Trc13"). The 16 tracks are the whole window (`kWindowTracks`): with 16 or more
-tracks the window starts at the leftmost visible track (`windowStartFor` gives exactly that), so Left / Right at the
-edges scroll by one track with a `VIEW_PATTERN` each; with fewer the view starts at track 0 and the places right of
-the last track are blank. Cursor, selection, playhead (whole width), mutes (greyed headers), edits (only the shown
-column, as in the 8-track view) work as in the other views; Shift's mute labels still cover 8 tracks from the
-leftmost visible one. `start()` now runs `updateWindow()` before the first grid, and `buildGrid()` keeps the visible
-tracks inside `patternGrid.track[]` while a new window is on its way. Debug: `patternDebug.wideView` (offset 36).
+alone goes back to 4 tracks). One more step: Pattern held + the key of the column the 8-track view shows alone, again
+(e.g. Pattern + Note twice, with or without releasing Pattern in between) = the **overview** (next section); the
+same again = 8 tracks. A column key alone in a one-column view shows that column (as stock does on 8 tracks);
+Pattern + another column or a second held column = the stock 8-track view; Pattern alone = 4 tracks. The stock logic
+did nothing on that repeated key, so every stock step is reached as before. The view is module state, kept across
+screens like the others. Logic and maths in `model/StcPatternView` (`PatternView`: stock setPatternViewMode /
+changePatternViewMode + the overview flag, `firstVisibleFor` = stock focusOnActual, `shortTrackName`; native tests
+`test_view.cpp`).
+
+Firmware 0.1.5 to 0.1.7 had a 16-track view of one column between the 8-track view and the overview, drawn by a
+`CONTROLLER_FW` branch of `cTracker` (libs/NewDisplay/tracker.cpp). 0.1.8 removed it: the overview shows the same
+and more, and `tracker.cpp` / `trackerControl.h` are Tracker CE's files again. `patternDebug.wideView` (offset 36)
+stays in the debug block and is always 0.
 
 ## Pattern screen: overview (0.1.7, protocol 1.6)
 
-One more step in the one-column cycle: 8 tracks -> Pattern + the shown column's key -> 16 tracks -> the same again ->
-**overview** -> the same again -> 8 tracks (Pattern alone: 4 tracks; Pattern + another column: the stock 8-track view of
-it). The overview is the 16-track view with every track of the song: same parts, same colours, same scrolling, the
-notes as text. (0.1.6 drew the whole pattern on one screen as blocks without text, from protocol 1.5's
-`PATTERN_HITS`; that view is gone.) With a host before protocol 1.6 (`model.overviewSupported()` false: HELLO minor <
-6) the cycle stays 8 <-> 16 as in 0.1.5, and a view kept from such a session falls back to 16 tracks.
+The second step of the one-column cycle: 8 tracks -> Pattern + the shown column's key -> **overview** -> the same
+again -> 8 tracks (Pattern alone: 4 tracks; Pattern + another column: the stock 8-track view of it). The overview
+shows every track of the song side by side with the grid's parts, colours and scrolling, the notes as text. (0.1.6
+drew the whole pattern on one screen as blocks without text, from protocol 1.5's `PATTERN_HITS`; that view is gone.)
+With a host before protocol 1.6 (`model.overviewSupported()` false: HELLO minor < 6) there is no overview: the
+repeated key leaves the 8-track view as it is, and an overview kept from another session falls back to 8 tracks.
 `PatternView.overview` (module state like the other views: kept across screens), `patternDebug.overview` (offset 37)
 and the fields after it.
 
@@ -351,7 +411,7 @@ an empty step: dashes in the dim note colour (6) as stock ("---"; the small tier
 characters so the tracks stay apart, and moves a '#' and the octave behind it 1 px closer each); OFF / CUT in grey
 (16); a step with an instrument / effect / extra column but no note: a small rounded bar in the FX1 colour (4);
 everything on a muted track in colour 12; the cursor cell and the selection in colour 14 on their fill. The text is
-centred in the track as in the stock one-column views (8 px from the line at 46 px, where the 16-track view has it).
+centred in the track as in the stock one-column views (8 px from the line at 46 px).
 A track whose name is its default ("Track 13") shows only the number.
 
 **Drawing.** One control (`StcOverviewGrid`, created next to cTracker; `showGridControl()` shows one of the two; the
@@ -380,7 +440,7 @@ asked for are dropped (`counters.staleNotes`). Where the complete 16-track windo
 `overviewNoteAt()` takes the window's cell, so an edit on the device shows at once. A `PATTERN_HITS` (what a host
 sends a 1.5 device) is read and not kept.
 
-**Editing** is that of the 16-track view of the column the overview came from (`PatternView::shows()` is unchanged):
+**Editing** is that of the 8-track view of the column the overview came from (`PatternView::shows()` is unchanged):
 the cell window follows the cursor's track in the overview (`updateWindow()` with the cursor as the one visible
 track), so pads, jog, popups, Fill, Delete and Copy work on the cursor step / selection as in the other views. The
 overview always shows the note column; opened from Instr / FX1 / FX2 it edits that column unseen. Mutes: Shift shows
@@ -474,8 +534,9 @@ firmware with this feature (0.1.0 -> 0.1.1) still has to be flashed from the car
 Config): 0.1.0 does not know these messages.
 
 - `FileReceiver` (portable, native tests in `controller/tests/native/test_file.cpp`): FILE_BEGIN checks no
-  transfer running (BUSY), a card (NO_CARD), kind and name (BAD_NAME: at most 31 characters, `PolyendTrac...ptf`,
-  no path separators), size 1 .. `fileMaxSize` (TOO_LARGE); deletes a leftover temporary file, creates
+  transfer running (BUSY), a card (NO_CARD), kind and name (BAD_NAME: at most 31 characters, the device's prefix
+  `PolyendTrac` / `TrackerPlus` / `TrackerMini` ... `.ptf`, no path separators: an image for another Tracker is
+  refused), size 1 .. `fileMaxSize` (TOO_LARGE); deletes a leftover temporary file, creates
   `/Firmware` if missing and `/Firmware/_stcup.tmp`: READY. FILE_DATA: in order only (SEQUENCE), at most
   `fileChunk` bytes, not past the announced size (TOO_LARGE), written to the card at once (WRITE): PROGRESS +
   `received`. FILE_END: all bytes there (else CRC), then the file is read back 8 KB per main-loop pass: size,
@@ -536,9 +597,11 @@ Session rules as implemented:
   are ignored, and nothing happens while the user is on the Device screen.
 - **BYE**: `systemPowerOff()` and `systemRunBootloader()` call `notifyBye(reason)`: BYE POWER_OFF / FIRMWARE_UPDATE,
   then the link and the USB are polled until the frame is out (at most 200 ms) before the stock path continues.
-- **Caps** in HELLO_ACK: PADS | LEDS | JOG | DISPLAY, plus SD while a card is inserted (`StcLink::setCaps()` every
-  poll). Serial number from the USB descriptor, firmware version `CONTROLLER_VERSION_STRING`, build id from the
-  platform.
+- **Caps** in HELLO_ACK: PADS | LEDS | JOG | DISPLAY (the Mini: JOG | DISPLAY), plus SD while a card is inserted
+  (`StcLink::setCaps()` every poll). Serial number from the USB descriptor, firmware version
+  `CONTROLLER_LINK_VERSION_STRING` (`app/Version.h`: the version, on the Tracker+ and Mini followed by `-plus` /
+  `-mini`, so the host can tell the devices apart without a protocol change: it reads the leading `x.y.z`), build
+  id from the platform.
 - `ScreenId`, the key ids, button states and BYE reasons are `static_assert`ed against the generated protocol enums
   (HostLinkGlue.cpp).
 
@@ -561,11 +624,13 @@ Session rules as implemented:
 tests of `link/` and `model/` with clang++ (also under AddressSanitizer + UBSan), checks that the generated
 protocol header is up to date, decodes and re-encodes the golden frames in `controller/protocol/golden-frames.json`
 (written by SuperTracker's own codec) and, when an ARM compiler is found, compiles every library file for the MK66
-and prints the object sizes. See `core/controller/model/README.md`.
+and prints the object sizes. `test_minikeys.cpp` covers the Tracker Mini's key table and the per-device firmware
+file names. See `core/controller/model/README.md`.
 
 **Emulator tests.** The screens were also tested in an emulator of the Original Tracker (boot, session, every
-screen, overlays, the display list and control budget, firmware transfer). That emulator and the test scripts that
-drive it are not part of this repository. Where this text or a source comment names an "emulator test", a
+screen, overlays, the display list and control budget, firmware transfer), and the Tracker+ and Mini builds in
+emulators of those devices (section "Devices"). The emulators and the test scripts that drive them are not part of
+this repository: tests that need an emulator are not part of this repository. Where this text or a source comment names an "emulator test", a
 `test_*.py` script, `stcmem` or `stchost`, it refers to those scripts; the numbers quoted from them were measured
 there. The debug mirrors they read (`displayStats`, `pageStats`, `PatternDebug.h`) are in the firmware and cost a
 few bytes of RAM.
