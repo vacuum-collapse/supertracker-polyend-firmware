@@ -1,84 +1,71 @@
-# SuperTracker controller firmware for the Polyend Tracker
+# Polyend Tracker as a controller for SuperTracker
 
-This is an unofficial fork of the [Polyend Tracker Community Edition](https://github.com/polyend/tracker-ce)
-(Tracker CE) firmware. It adds one more firmware build: with it the Tracker
-is a USB controller for the [SuperTracker](https://github.com/vacuum-collapse/supertracker) DAW. The song,
-the sound and the plug-ins are in SuperTracker; the Tracker shows them on its screen and edits them with its keys,
-pads and jog wheel.
+Turn a Polyend Tracker into the hands-on controller for [SuperTracker](https://github.com/vacuum-collapse/supertracker),
+a tracker DAW for Mac and Linux. The song, the sound and your plug-ins live on the computer; you write and mix
+on the Tracker, with its screen, pads, jog wheel and keys.
+
+![The Tracker showing every track of a song at once](docs/stc/tracker-all-tracks.jpg)
+
+▶ **[Watch it play a song (2 min)](https://youtu.be/9Vr-TFZn0m0)**  ·  ⬇ **[Download the firmware](https://github.com/vacuum-collapse/supertracker-polyend-firmware/releases/latest)**
+
+## What you get
+
+| | |
+|---|---|
+| ![Pattern editor](docs/stc/pattern.png)<br>**The pattern editor you know.** Same keys, same step entry from the pads. Edits are instant on the device. | ![All tracks](docs/stc/all-tracks.png)<br>**Every track at once.** A new overview with up to 32 tracks side by side. Hold Pattern and press a column key. |
+| ![Sample browser](docs/stc/browser-samples.png)<br>**Your whole sample library,** with preview, on the Sample Loader screen. | ![Plug-in browser](docs/stc/browser-plugins.png)<br>**Load plug-ins from the Tracker:** VST3, Audio Unit and CLAP instruments and effects. |
+| ![NKS presets](docs/stc/browser-nks.png)<br>**Browse NKS presets** by product and load them on a track. | ![Plug-in parameters](docs/stc/plugin-parameters.png)<br>**Plug-in parameters on the screen keys** and the jog wheel. |
+| ![Track chain](docs/stc/track-chain.png)<br>**The track's chain:** instrument and effects, one page each. | ![Mixer](docs/stc/mixer.png)<br>**Mixer with live meters,** plus Song, Master and Config screens. |
+
+Also: play, stop, record and tempo from the Tracker, the song arranger on the Song screen, and firmware updates
+sent over USB from SuperTracker.
+
+## Which Tracker
 
 | Device | Status |
 |---|---|
 | **Original Polyend Tracker** | Used daily by the author. |
-| **Tracker+** | Builds; **tested in emulation only, untested on real hardware**. |
-| **Tracker Mini** | Builds, experimental; **tested in emulation only, untested on real hardware**. The Mini has no module keys, pads or jog wheel: its function, menu and value keys stand in for them ([key table](#tracker-mini-keys)). |
+| **Tracker+** | Tested in an emulator only, **never on real hardware**. |
+| **Tracker Mini** | Experimental. Tested in an emulator only, **never on real hardware**. No pads or jog wheel, so some keys stand in ([key table](#tracker-mini-keys)). |
 
-> **Tracker+ and Tracker Mini: untested on real hardware.** These two images have only ever run in emulators.
-> On a real device they may not boot, the screen may stay dark, keys or USB may not work, or they may misbehave
-> in other ways. Flash them only if you are ready to recover the device with the boot loader:
-> put a known-good stock or Community Edition `.ptf` for **your** device in the `Firmware` folder of the microSD
-> card (best as the only `.ptf` there), insert the card, power the Tracker on and press the recessed
-> reset / emergency boot loader pinhole button (on the bottom of the Tracker+, next to the USB-C port on the
-> Tracker Mini). The boot loader is separate from this firmware and flashes that file; Tracker CE describes it in
-> [Flashing on Hardware & Emergency Recovery](#4-flashing-on-hardware--emergency-recovery) below. Prepare that card
-> **before** you flash. Reports of what happens on real devices, good or bad, are very welcome (an issue on this
-> repository).
+If you try the Tracker+ or Mini build, first put a stock firmware file for your device on the SD card so you can
+go back ([recovery](#going-back-to-the-stock-or-community-edition-firmware)). Reports from real devices, good or
+bad, are very welcome: open an issue.
 
-**This project is not affiliated with, endorsed by or supported by Polyend.** "Polyend" and "Polyend Tracker" are
-names of Polyend Sp. z o.o. and are used here only to say which hardware and which source code this is. Do not ask
-Polyend for support with this firmware.
+## Install
 
-**The controller firmware makes no sound.** It contains no audio engine, sequencer or sample playback: without
-SuperTracker the Tracker only shows a waiting screen. To use the Tracker on its own again, flash the stock or
-Community Edition firmware back (see [Going back](#going-back-to-the-stock-or-community-edition-firmware)).
-
-## What it does
-
-* Pattern screen: the open song's patterns in the Tracker's own pattern editor. The cursor, selection, step
-  entry from the pads, the step popups and fill are handled on the device, so editing does not wait for the
-  computer; every edit is sent to SuperTracker.
-* Pattern views with 4 and 8 tracks as on the stock firmware, and an overview with every track of the song (up to
-  32 side by side, notes as text): hold Pattern and press a column key for 8 tracks, the same again for the
-  overview, once more for 8 tracks; Pattern alone goes back to 4.
-* Song screen: the song's slots and pattern matrix, tempo, play from a slot, add, delete and change slots, copy,
-  paste and clear song blocks.
-* Host-defined pages: the Instrument, Sample, File, Master, Config and Plug-in screens are described by
-  SuperTracker (value bars, option lists, lists, a waveform with markers, text) and drawn by the firmware in the
-  Tracker's usual layouts.
-* Plug-in and instrument parameters on the eight screen buttons and the jog wheel.
-* A sample browser on the Sample Loader screen: SuperTracker's library as lists, with preview.
-* Transport from the Tracker: play, stop, record, tempo. The song timer is shown in the title bar.
-* Firmware update over USB from SuperTracker (from 0.1.1 on; the first installation is from the SD card).
-
-The details are in [`core/controller/README.md`](core/controller/README.md).
-
-## Requirements
-
-* An **Original Polyend Tracker**, or, untested on real hardware, a **Tracker+** or a **Tracker Mini** (see the
-  table and the warning above). Each device has its own image; an image for another device is not offered by the
-  firmware list and is refused when sent over USB.
-* **SuperTracker 0.2.0 or later**: <https://github.com/vacuum-collapse/supertracker>. For the Tracker+ and the Mini
-  the SuperTracker version must know these devices (their USB ids and file names); until it does, give it the
-  serial port by hand in its Polyend settings and flash from the SD card.
-* A USB cable between the Tracker and the computer, and a microSD card in the Tracker (for firmware files).
-
-## Installing
-
-First time, from the SD card (the same way Tracker CE documents it, see
-[Flashing on Hardware & Emergency Recovery](#4-flashing-on-hardware--emergency-recovery) below):
-
-1. Download the image for your device from this repository's Releases page: `PolyendTracker_STC_<version>.ptf`
-   (Original Tracker), `TrackerPlus_STC_<version>.ptf` (Tracker+) or `TrackerMini_STC_<version>.ptf` (Tracker Mini).
+1. Download the file for your device from [Releases](https://github.com/vacuum-collapse/supertracker-polyend-firmware/releases/latest):
+   `PolyendTracker_STC_…ptf` (Original), `TrackerPlus_STC_…ptf` or `TrackerMini_STC_…ptf`.
 2. Copy it to the `Firmware` folder on the Tracker's microSD card.
-3. On the Tracker open **Config > Firmware > Firmware update**, select the file and confirm.
+3. On the Tracker: **Config > Firmware > Firmware update**, pick the file, confirm.
+4. The Tracker restarts and shows "Waiting for SuperTracker...". Connect it with USB, start
+   [SuperTracker](https://github.com/vacuum-collapse/supertracker) (0.2.1 or later) and tick
+   **Use a Polyend Tracker as controller** in its Settings.
 
-After the restart the Tracker shows "Waiting for SuperTracker...". Connect it with USB and start SuperTracker.
+Later updates can be sent over USB from SuperTracker. Keep a stock firmware file on the card: going back takes a
+minute ([how](#going-back-to-the-stock-or-community-edition-firmware)).
 
-Later versions can be sent over USB from SuperTracker; the Tracker stores the file on its SD card and flashes it.
-They can also be flashed from the card on the firmware's own Device screen (Shift + Config; on the Tracker Mini
-Shift + Menu, or the first screen key on the waiting screen).
+## Good to know
 
-On the Tracker+ and the Mini the controller keeps its two settings (display and pad brightness) in the file
-`/stcControllerConfig` on the SD card; the stock firmware's own settings file is not touched.
+- **The Tracker makes no sound with this firmware.** It is a controller: without SuperTracker it shows a waiting
+  screen. To use the Tracker on its own again, flash the stock firmware back.
+- **Unofficial.** Not affiliated with, endorsed by or supported by Polyend. Please do not ask Polyend for support
+  with it. It is a fork of Polyend's [Tracker Community Edition](https://github.com/polyend/tracker-ce) and is
+  under the same noncommercial licence ([details](#licence-and-warranty)).
+- **No warranty.** Flashing custom firmware is at your own risk.
+
+---
+
+# Details
+
+Everything below is reference: keys, recovery, building, the protocol and the licence.
+
+Every screen and key is described in [`core/controller/README.md`](core/controller/README.md). On the Tracker+ and
+the Mini the controller keeps its two settings (display and pad brightness) in the file `/stcControllerConfig` on
+the SD card; the stock firmware's own settings file is not touched. Each device has its own image; an image for
+another device is not offered by the firmware list and is refused when sent over USB. Later versions can also be
+flashed from the card on the firmware's own Device screen (Shift + Config; on the Tracker Mini Shift + Menu, or
+the first screen key on the waiting screen).
 
 ### Tracker Mini keys
 
@@ -153,6 +140,8 @@ commit `9b9a13b`. [`controller/CHANGES.md`](controller/CHANGES.md) lists the add
 Tracker CE file that was modified. Everything else is Polyend's Tracker CE, unchanged.
 
 ## Licence and warranty
+
+Photo of the Tracker at the top: "Polyend Tracker Standalone Audio Workstation" by Polyend, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0), from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Polyend_Tracker_Standalone_Audio_Workstation.jpg); modified (cropped, screen replaced with this firmware's screen) and shared under the same licence.
 
 * The licence is the same as Tracker CE's: the **PolyForm Noncommercial License 1.0.0 with Polyend Additional
   Permissions**, see [`LICENSE`](LICENSE), with the third-party notices in [`NOTICE.md`](NOTICE.md). Both files are
