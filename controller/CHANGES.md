@@ -5,7 +5,7 @@ https://github.com/polyend/tracker-ce, taken at commit
 
     9b9a13b56fef94710e5c1d4bf1a321681080a6c8
 
-It is not an official Polyend release. The changes below were made in November and December 2026 by the author of
+It is not an official Polyend release. The changes below were made in November and December 2026 by the maintainer of
 this fork (GitHub: vacuum-collapse) to add the SuperTracker controller firmware for the Original Polyend Tracker and,
 from controller firmware 0.1.8, for the Tracker+ and the Tracker Mini.
 They are offered under the same licence as Tracker CE (`LICENSE`: PolyForm Noncommercial License 1.0.0 with

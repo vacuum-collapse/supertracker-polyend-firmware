@@ -24,7 +24,7 @@ sent over USB from SuperTracker.
 
 | Device | Status |
 |---|---|
-| **Original Polyend Tracker** | Used daily by the author. |
+| **Original Polyend Tracker** | The one we use every day. |
 | **Tracker+** | Tested in an emulator only, **never on real hardware**. |
 | **Tracker Mini** | Experimental. Tested in an emulator only, **never on real hardware**. No pads or jog wheel, so some keys stand in ([key table](#tracker-mini-keys)). |
 
@@ -135,7 +135,7 @@ suffix (`0.1.8-plus`, `0.1.8-mini`) in `HELLO_ACK`, so SuperTracker can tell the
 
 ## What was changed, and by whom
 
-The controller firmware is the work of the author of this fork (GitHub: vacuum-collapse), added on top of Tracker CE
+The controller firmware is our work (GitHub: vacuum-collapse), added on top of Tracker CE
 commit `9b9a13b`. [`controller/CHANGES.md`](controller/CHANGES.md) lists the added directories and every
 Tracker CE file that was modified. Everything else is Polyend's Tracker CE, unchanged.
 
@@ -145,13 +145,13 @@ Photo of the Tracker at the top: "Polyend Tracker Standalone Audio Workstation" 
 
 * The licence is the same as Tracker CE's: the **PolyForm Noncommercial License 1.0.0 with Polyend Additional
   Permissions**, see [`LICENSE`](LICENSE), with the third-party notices in [`NOTICE.md`](NOTICE.md). Both files are
-  unchanged. The fork's additions and changes are copyright (c) 2026 the author of this fork and are offered under
+  unchanged. The fork's additions and changes are copyright (c) 2026 vacuum-collapse and are offered under
   that same licence.
 * Noncommercial only: this firmware, its source and anything made from them may not be sold or built into a
   commercial product. Making and selling music with it is allowed, as the licence says.
 * Required Notice: Copyright (c) 2020-2026 Polyend Sp. z o.o. and Polyend Tracker Community Edition Contributors
   (https://github.com/polyend/tracker-ce)
-* **No warranty.** The firmware is provided as is. Flashing it is at your own risk: neither the author of this fork
+* **No warranty.** The firmware is provided as is. Flashing it is at your own risk: neither vacuum-collapse
   nor Polyend is liable for data loss, malfunction or damage, and custom firmware is not covered by Polyend's
   warranty or support. Polyend's own notice on this is in the section below.
 

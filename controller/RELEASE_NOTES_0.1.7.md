@@ -36,7 +36,7 @@ Edition firmware can be flashed back at any time (README, "Going back").
 
 ## Known limits
 
-* Tested on one Original Tracker, the author's. Other hardware revisions are untested.
+* Tested on one Original Tracker, ours. Other hardware revisions are untested.
 * The overview of 0.1.7 has been tested in emulation only at the time of writing, not yet on the hardware.
 * Original Tracker only: no build for the Tracker+ or the Tracker Mini.
 * The Tracker's audio, MIDI output, sequencer and sample playback are not part of this firmware.

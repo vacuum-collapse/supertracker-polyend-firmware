@@ -10,7 +10,7 @@ Edition firmware can be flashed back at any time (README, "Going back").
 
 | Device | File | Status |
 |---|---|---|
-| Original Polyend Tracker | `PolyendTracker_STC_0.1.8.ptf` | Used daily by the author. |
+| Original Polyend Tracker | `PolyendTracker_STC_0.1.8.ptf` | The one we use every day. |
 | Tracker+ | `TrackerPlus_STC_0.1.8.ptf` | **Tested in emulation only, untested on real hardware.** |
 | Tracker Mini | `TrackerMini_STC_0.1.8.ptf` | Experimental. **Tested in emulation only, untested on real hardware.** |
 
@@ -59,6 +59,6 @@ from the SD card (Device screen), until a SuperTracker version knows them.
 * Tracker Mini: no way to play notes live (no pads); the Sample Editor and Sample Recorder screens have no key
   (SuperTracker can open them); a screen opened with Shift + Fn is reported to SuperTracker as opened with Shift;
   the Device screen still shows the pad brightness setting.
-* Original Tracker: tested on one device, the author's. Other hardware revisions are untested.
+* Original Tracker: tested on one device, ours. Other hardware revisions are untested.
 * The Tracker's audio, MIDI output, sequencer and sample playback are not part of this firmware.
 * No warranty. Flashing is at your own risk.

@@ -74,7 +74,7 @@ value keys move in the grid). Sample Editor and Sample Recorder have no key on t
 (SCREEN_SET). Pad-only gestures (playing notes on the pads, pad shortcuts in popups and the text keyboard) are not
 available; the text keyboard works with the arrows and the screen keys.
 
-**What was tested.** The Original Tracker is the author's daily device. The Tracker+ and Mini builds were run in
+**What was tested.** The Original Tracker is the device we use daily. The Tracker+ and Mini builds were run in
 emulators of those devices only (boot, display, keys, jog / value keys, pads and pad LEDs on the Tracker+, USB
 enumeration and a session with a scripted host, firmware file transfer to the SD card and the hand-over to the boot
 loader up to the reset). They were never run on real hardware. The emulators and their test scripts are not part of
