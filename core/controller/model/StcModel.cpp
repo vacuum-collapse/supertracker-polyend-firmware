@@ -6,6 +6,8 @@
 // which the link reports as ERROR BAD_PAYLOAD. Nothing is ever written outside the fixed arrays.
 #include "model/StcModel.h"
 #include "model/StcFileReceiver.h"
+#include "model/StcCardFiles.h"
+#include "model/StcProjectReader.h"
 
 #include <string.h>
 
@@ -16,6 +18,8 @@ namespace stc {
 void StcModel::init(StcLink* link) {
     link_ = link;
     files_ = nullptr;  // init() must be enough (the object may be unconstructed): setFileReceiver() after init()
+    tp_ = nullptr;
+    card_ = nullptr;
     now_ = 0;
     screen_ = static_cast<uint8_t>(Screen::STANDBY);
     out.init(link);
@@ -100,6 +104,8 @@ void StcModel::onFileData(Reader& r) {
 
 void StcModel::handleSessionStart() {
     if (files_) files_->sessionLost();
+    if (tp_) tp_->tpSessionLost();
+    if (card_) card_->cardSessionLost();
     clear();
     out.reset();
     dirty_ |= Dirty::SESSION;
@@ -107,6 +113,8 @@ void StcModel::handleSessionStart() {
 
 void StcModel::handleSessionEnd(SessionEndReason) {
     if (files_) files_->sessionLost();
+    if (tp_) tp_->tpSessionLost();
+    if (card_) card_->cardSessionLost();
     synced_ = false;
     syncSeen_ = 0;
     out.reset();
@@ -161,6 +169,44 @@ void StcModel::handleMessage(Msg id, Reader& r) {
     case Msg::FILE_ABORT:
         if (files_) files_->abort();
         break;
+    case Msg::TP_LIST_REQ: {
+        uint16_t start = r.u16();
+        if (r.ok() && tp_) tp_->tpListReq(start);
+        break;
+    }
+    case Msg::TP_OPEN: {
+        char name[64];  // longer than a project name may be: an over-long name is not found, not cut to another
+        r.str(name, sizeof name);
+        if (r.ok() && tp_) tp_->tpOpen(name);
+        break;
+    }
+    case Msg::TP_READ: {
+        uint16_t req = r.u16();
+        uint8_t kind = r.u8();
+        uint16_t index = r.u16();
+        uint32_t offset = r.u32();
+        if (r.ok() && tp_) tp_->tpRead(req, kind, index, offset);
+        break;
+    }
+    case Msg::TP_CLOSE:
+        if (tp_) tp_->tpClose();
+        break;
+    case Msg::CARD_DIR_REQ: {
+        uint16_t req = r.u16();
+        uint16_t start = r.u16();
+        char path[256];  // longer than a path may be: an over-long path is answered NOT_FOUND, not cut
+        r.str(path, sizeof path);
+        if (r.ok() && card_) card_->cardDirReq(req, start, path);
+        break;
+    }
+    case Msg::CARD_READ: {
+        uint16_t req = r.u16();
+        uint32_t offset = r.u32();
+        char path[256];
+        r.str(path, sizeof path);
+        if (r.ok() && card_) card_->cardRead(req, offset, path);
+        break;
+    }
     default: break;  // session messages are handled by the link; d2h ids never get here
     }
     if (r.error()) {

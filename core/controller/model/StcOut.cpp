@@ -1,8 +1,14 @@
+#include "model/StcCardFiles.h"
 #include "model/StcOut.h"
 
 #include <string.h>
 
 #include "link/StcCodec.h"
+
+#ifdef STC_ASSERTS
+#include <stdio.h>
+#include <stdlib.h>
+#endif
 
 namespace stc {
 
@@ -10,6 +16,7 @@ void StcOut::init(StcLink* link) {
     link_ = link;
     now_ = 0;
     gesture_ = 0;
+    scratchConflicts_ = 0;
     reset();
 }
 
@@ -17,6 +24,7 @@ void StcOut::reset() {
     memset(&cursor_, 0, sizeof cursor_);
     memset(&invite_, 0, sizeof invite_);
     memset(lists_, 0, sizeof lists_);
+    scratchHeld_ = 0;
 }
 
 uint8_t StcOut::newGesture() {
@@ -25,6 +33,19 @@ uint8_t StcOut::newGesture() {
 }
 
 bool StcOut::queue(Msg id, const uint8_t* p, size_t n) {
+    if (scratchHeld_) {
+        if (scratchHeld_ != static_cast<uint8_t>(id)) {
+            // a message between tpDataBuffer() / cardDataBuffer() and its send: the slice's bytes may be gone
+            ++scratchConflicts_;
+#ifdef STC_ASSERTS
+            fprintf(stderr, "StcOut: message %u sent while the scratch holds data for message %u\n",
+                    static_cast<unsigned>(id), static_cast<unsigned>(scratchHeld_));
+            abort();
+#endif
+        } else {
+            scratchHeld_ = 0;
+        }
+    }
     if (!link_ || n > kMaxPayload) return false;
     if (!link_->canSend(static_cast<uint16_t>(n))) link_->flush();  // make room if the port takes bytes now
     return link_->send(id, p, static_cast<uint16_t>(n));
@@ -363,6 +384,64 @@ bool StcOut::sendFileStatus(FileState state, FileError error, uint32_t received)
     w.u8(static_cast<uint8_t>(error));
     w.u32(received);
     return w.ok() && queue(Msg::FILE_STATUS, b, w.size());
+}
+
+bool StcOut::sendTpList(uint16_t start, uint16_t total, uint8_t flags, const char (*names)[33], uint8_t count) {
+    Writer w(scratch_, sizeof scratch_);
+    w.u16(start);
+    w.u16(total);
+    w.u8(flags);
+    w.u8(names ? count : 0);
+    for (uint8_t i = 0; names && i < count; ++i) w.str(names[i]);
+    return w.ok() && queue(Msg::TP_LIST, scratch_, w.size());
+}
+
+bool StcOut::sendTpStatus(ImportState state, ImportError error, uint16_t detail) {
+    uint8_t b[4];
+    Writer w(b, sizeof b);
+    w.u8(static_cast<uint8_t>(state));
+    w.u8(static_cast<uint8_t>(error));
+    w.u16(detail);
+    return w.ok() && queue(Msg::TP_STATUS, b, w.size());
+}
+
+bool StcOut::sendTpData(uint16_t req, uint8_t kind, uint16_t index, uint32_t offset, uint32_t total,
+                        ImportReadStatus status, size_t len) {
+    if (len > kTpDataMax) return false;
+    Writer w(scratch_, 14);  // the data is in place behind the fields
+    w.u16(req);
+    w.u8(kind);
+    w.u16(index);
+    w.u32(offset);
+    w.u32(total);
+    w.u8(static_cast<uint8_t>(status));
+    return w.ok() && queue(Msg::TP_DATA, scratch_, 14 + len);
+}
+
+bool StcOut::sendCardDir(uint16_t req, uint16_t start, uint16_t total, CardStatus status, const CardEntryOut* entries,
+                         uint8_t count) {
+    Writer w(scratch_, sizeof scratch_);
+    w.u16(req);
+    w.u16(start);
+    w.u16(total);
+    w.u8(static_cast<uint8_t>(status));
+    w.u8(entries ? count : 0);
+    for (uint8_t i = 0; entries && i < count; ++i) {
+        w.u8(entries[i].flags);
+        w.u32(entries[i].size);
+        w.str(entries[i].name);
+    }
+    return w.ok() && queue(Msg::CARD_DIR, scratch_, w.size());
+}
+
+bool StcOut::sendCardData(uint16_t req, uint32_t offset, uint32_t total, CardStatus status, size_t len) {
+    if (len > kMaxPayload - 11) return false;
+    Writer w(scratch_, 11);  // the data is in place behind the fields
+    w.u16(req);
+    w.u32(offset);
+    w.u32(total);
+    w.u8(static_cast<uint8_t>(status));
+    return w.ok() && queue(Msg::CARD_DATA, scratch_, 11 + len);
 }
 
 bool StcOut::sendLog(uint8_t level, const char* text) {

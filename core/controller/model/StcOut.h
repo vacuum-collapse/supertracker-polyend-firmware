@@ -23,6 +23,8 @@
 
 namespace stc {
 
+struct CardEntryOut;  // model/StcCardFiles.h
+
 struct CursorState {
     uint16_t patternId;
     uint16_t track;  // absolute
@@ -110,6 +112,31 @@ public:
     bool sendFocus(uint16_t pageId, uint8_t slot, uint8_t list);
     // firmware update over the link (protocol 1.1)
     bool sendFileStatus(FileState state, FileError error, uint32_t received);
+    // project import (protocol 1.7). names: count strings of at most 32 characters, 33 bytes apart.
+    bool sendTpList(uint16_t start, uint16_t total, uint8_t flags, const char (*names)[33], uint8_t count);
+    bool sendTpStatus(ImportState state, ImportError error, uint16_t detail);
+    // TP_DATA: the data is written straight into the send scratch at tpDataBuffer() (room for kTpDataMax bytes),
+    // then sendTpData() puts the fields in front of it. Nothing else may be sent in between.
+    static constexpr size_t kTpDataMax = kMaxPayload - 14;
+    uint8_t* tpDataBuffer() {
+        scratchHeld_ = static_cast<uint8_t>(Msg::TP_DATA);
+        return scratch_ + 14;
+    }
+    bool sendTpData(uint16_t req, uint8_t kind, uint16_t index, uint32_t offset, uint32_t total, ImportReadStatus status,
+                    size_t len);
+    // card files (protocol 1.7): entries may be nullptr with count 0
+    bool sendCardDir(uint16_t req, uint16_t start, uint16_t total, CardStatus status, const CardEntryOut* entries,
+                     uint8_t count);
+    // CARD_DATA: the data is written at cardDataBuffer() first (as tpDataBuffer())
+    uint8_t* cardDataBuffer() {
+        scratchHeld_ = static_cast<uint8_t>(Msg::CARD_DATA);
+        return scratch_ + 11;
+    }
+    // The send scratch is handed out by tpDataBuffer() / cardDataBuffer() until the matching send. Another
+    // message sent in between would be built over that data: counted here (and an abort in builds with
+    // STC_ASSERTS, the native tests). Always 0 in a correct build.
+    uint32_t scratchConflicts() const { return scratchConflicts_; }
+    bool sendCardData(uint16_t req, uint32_t offset, uint32_t total, CardStatus status, size_t len);
     bool sendLog(uint8_t level, const char* text);
     void sendBye(ByeReason reason);
 
@@ -154,6 +181,8 @@ private:
     } lists_[kMaxLists];
 
     uint8_t scratch_[kMaxPayload];
+    uint8_t scratchHeld_;        // 0, or the message id the scratch's data area is being filled for
+    uint32_t scratchConflicts_;
 };
 
 }  // namespace stc

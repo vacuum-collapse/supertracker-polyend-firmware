@@ -6,6 +6,7 @@
 
 #include "DeviceSettings.h"
 #include "FileTransfer.h"
+#include "ProjectImport.h"
 #include "HostLinkGlue.h"
 #include "Version.h"
 
@@ -169,6 +170,7 @@ void TrackerImpl::init(Platform* platform)
 
     hostLinkGlue.begin(platform);
     fileTransfer.begin(platform); // after the model's init(): attaches the firmware receiver
+    projectImport.begin(platform); // attaches the project reader (Original Tracker; nothing on the others)
 
     registerModules();
     controllerUi.begin(platform);
@@ -184,6 +186,7 @@ void TrackerImpl::update()
     hostLinkGlue.applyRequests(controllerUi);
     controllerUi.update();
     fileTransfer.update(hostLinkGlue.linkActive(), hostLinkGlue.sessionActive(), platform->getTimer()->millis());
+    projectImport.update();
 
     deviceSettings.update();
     padsBacklight.update();

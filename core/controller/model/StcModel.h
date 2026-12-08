@@ -217,9 +217,17 @@ public:
     // FILE_BEGIN / FILE_DATA / FILE_END / FILE_ABORT go to this receiver (protocol 1.1); without one they are
     // ignored. A session start or end drops a transfer in progress (sessionLost()).
     void setFileReceiver(class FileReceiver* r) { files_ = r; }
+    // TP_LIST_REQ / TP_OPEN / TP_READ / TP_CLOSE go to this handler (protocol 1.7, project import); without
+    // one they are ignored, as a device without the PROJECT_IMPORT capability must. A session start or end
+    // closes the project (tpSessionLost()).
+    void setTpHandler(class TpHandler* h) { tp_ = h; }
+    // CARD_DIR_REQ / CARD_READ go to this handler (protocol 1.7, card files); ignored without one.
+    void setCardHandler(class CardHandler* h) { card_ = h; }
 
 private:
     class FileReceiver* files_ = nullptr;
+    class TpHandler* tp_ = nullptr;
+    class CardHandler* card_ = nullptr;
     void onFileBegin(Reader& r);
     void onFileData(Reader& r);
     void onProject(Reader& r);

@@ -232,6 +232,16 @@ Page rules the model implements (PROTOCOL.md section 9):
 `out.cursorChanged(c, false)` reports a cursor the host set (or a redraw) without starting it, and a change of
 the flags alone (edit mode) does not start it either.
 
+## Project import
+
+`StcProjectReader`, `StcTrackerFormat` and `StcJson` (protocol 1.7) are described in the controller README,
+section "Project import". The model only passes the `TP_*` messages on: `model.setTpHandler(&reader)`
+(`TpHandler` in `StcProjectReader.h`); without a handler they are ignored. The replies are `StcOut::sendTpList`,
+`sendTpStatus` and `sendTpData` (the data is written at `tpDataBuffer()` first).
+
+`StcCardFiles` (card files, controller README "Card files") is attached the same way:
+`model.setCardHandler(&cardFiles)` (`CardHandler`), replies `StcOut::sendCardDir` and `sendCardData`.
+
 ## Tests
 
 `controller/tests/native/run.sh` (or `make -C controller/tests/native`): generator and protocol-copy checks,

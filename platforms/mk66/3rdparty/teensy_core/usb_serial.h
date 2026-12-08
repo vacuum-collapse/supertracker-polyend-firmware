@@ -92,8 +92,16 @@ public:
         virtual int peek() { return usb_serial_peekchar(); }
         virtual void flush() { usb_serial_flush_output(); }  // TODO: actually wait for data to leave USB...
         virtual void clear(void) { usb_serial_flush_input(); }
+#ifdef CONTROLLER_FW
+        // SuperTracker controller build: the CDC port carries the host link's frames and nothing else
+        // (HostSerialImpl writes them with usb_serial_write()). Text printed through Serial (debug lines of the
+        // SD layer, of drivers, _debuglog) would land between or inside frames: it is dropped here.
+        virtual size_t write(uint8_t c) { (void)c; return 1; }
+        virtual size_t write(const uint8_t *buffer, size_t size) { (void)buffer; return size; }
+#else
         virtual size_t write(uint8_t c) { return usb_serial_putchar(c); }
         virtual size_t write(const uint8_t *buffer, size_t size) { return usb_serial_write(buffer, size); }
+#endif
 	size_t write(unsigned long n) { return write((uint8_t)n); }
 	size_t write(long n) { return write((uint8_t)n); }
 	size_t write(unsigned int n) { return write((uint8_t)n); }

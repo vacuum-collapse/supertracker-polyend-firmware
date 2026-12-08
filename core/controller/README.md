@@ -9,9 +9,9 @@ one in the SuperTracker repository, where `docs/polyend/PROTOCOL.md` and `docs/p
 this repository's own source (`core/interface/`, `core/libs/NewDisplay/`).
 
 ```
-make controller NPROC=8 TOOLCHAIN=<path>/arm-none-eabi-               # -> build/PolyendTracker_STC_0.1.8.ptf
-make controller DEVICE=plus NPROC=8 TOOLCHAIN=<path>/arm-none-eabi-   # -> build/TrackerPlus_STC_0.1.8.ptf
-make controller DEVICE=mini NPROC=8 TOOLCHAIN=<path>/arm-none-eabi-   # -> build/TrackerMini_STC_0.1.8.ptf
+make controller NPROC=8 TOOLCHAIN=<path>/arm-none-eabi-               # -> build/PolyendTracker_STC_0.2.0.ptf
+make controller DEVICE=plus NPROC=8 TOOLCHAIN=<path>/arm-none-eabi-   # -> build/TrackerPlus_STC_0.2.0.ptf
+make controller DEVICE=mini NPROC=8 TOOLCHAIN=<path>/arm-none-eabi-   # -> build/TrackerMini_STC_0.2.0.ptf
 controller/tests/native/run.sh                            # native tests of the link and model code
 ```
 
@@ -47,7 +47,8 @@ engine, sequencer, synths, sample editor effects, file manager, exporter or stoc
 | USB | Teensy composite device, CDC serial always there (16D0:0E9F) | NXP composite device; the controller turns the CDC function on and USB audio off (16D0:1119) | the same (16D0:1118) |
 | Controller settings | EEPROM from byte 512 | file `/stcControllerConfig` on the SD card | the same |
 | Firmware files | `/Firmware/PolyendTrac*.ptf` | `/Firmware/TrackerPlus*.ptf` | `/Firmware/TrackerMini*.ptf` |
-| HELLO_ACK | `fwVersion` "0.1.8", caps PADS LEDS JOG DISPLAY [SD] | "0.1.8-plus", the same caps | "0.1.8-mini", caps JOG DISPLAY [SD] |
+| HELLO_ACK | `fwVersion` "0.2.0", caps PADS LEDS JOG DISPLAY PROJECT_IMPORT CARD_FILES [SD] | "0.2.0-plus", caps PADS LEDS JOG DISPLAY [SD] | "0.2.0-mini", caps JOG DISPLAY [SD] |
+| Project import, card files (0.2.0) | reads stock projects, and lists and reads any file, from the card for the host | no | no |
 | Battery | none | none | fuel gauge; empty battery powers the Mini down as in stock |
 | Audio | not started; no synth libraries | not started; the precompiled `synth/lib` libraries are not linked | the same |
 
@@ -136,6 +137,14 @@ which allocates the names when the list is (re)scanned.
   receive ring (the OUT endpoint is re-armed only while a whole packet fits: USB flow control), an 8 KB send ring
   sent in transfers of up to 2 KB with a zero-length packet after a full one; `write()` takes nothing while the
   host has not raised DTR.
+  **Nothing else may write to that port.** On the MK66 the stock code prints debug text through the Teensy
+  `Serial` object, which is the same CDC port: for example the SD layer prints "2 file open: <path>" whenever a
+  file is opened while two are open already (`3rdparty/SD/SdFile.cpp`). Such a line lands between or inside
+  frames and the host sees a malformed frame. The controller build therefore makes `Serial`'s write functions drop
+  their data (`3rdparty/teensy_core/usb_serial.h`, `#ifdef CONTROLLER_FW`); the host link writes with
+  `usb_serial_write()` directly. (Found on the device with 0.2.0 before its release: an import of a project with
+  stereo samples right after card file reads has three files open at once. Firmware up to 0.1.8 never has more than
+  one.) On the i.MX RT the debug console is not on the host link's port.
 - `ConfigManager* Platform::getControllerStore()`: EEPROM from byte 512 on (address 0 = byte 512, 3584 bytes).
   Bytes 0..511 belong to the stock firmware: byte 0 is the power/start state, handled by the platform as in stock;
   10..258 the stock config. The controller never writes them. `DeviceSettings` keeps a 16-byte block at 512
@@ -560,6 +569,169 @@ Config): 0.1.0 does not know these messages.
   While a write takes long the link does not read the CDC port; the USB receive buffers fill and the endpoint
   NAKs, so the host's writes wait (nothing is lost: USB flow control). The host's window (8 chunks = 8 KB) only
   bounds how much is in flight. Measured in the emulator only.
+
+## Project import (`model/StcProjectReader`, `model/StcTrackerFormat`, `model/StcJson`, `app/ProjectImport`)
+
+From firmware 0.2.0 (protocol 1.7, messages 120-126, cap `PROJECT_IMPORT`) the Original Tracker reads a project
+that the stock firmware saved on its SD card and sends it to SuperTracker, which makes a new session of it. The
+wire format and the description are in `PROJECT_IMPORT.md` (SuperTracker repository, `docs/polyend/`). Everything
+that depends on how the stock firmware stores a value stays here: the host gets plain units (Hz, seconds, dB,
+semitones, 0..1), step data and WAV audio. Nothing is written to the card. The Tracker+ and Mini builds do not set
+the cap, ignore the messages and do not link the reader (`kDeviceHasProjectImport`, `model/StcDevice.h`).
+
+| Message | Does |
+|---|---|
+| `TP_LIST_REQ` -> `TP_LIST` | the folders in `/Projects`, sorted by name without regard to case, 24 per message; flags `WORKSPACE` (`/Workspace/project.mt` exists), `NO_CARD` |
+| `TP_OPEN` -> `TP_STATUS` | opens `/Projects/<name>`, or the working copy `/Workspace` for an empty name; `OPEN`, or `ERROR` with `NO_CARD`, `NOT_FOUND`, `UNREADABLE` (detail = the item kind), `BUSY` (a firmware transfer runs) |
+| `TP_READ` -> `TP_DATA` | one slice (at most 1024 bytes) of `INFO`, `PATTERN` n, `INSTRUMENT` n or `SAMPLE` n at any offset |
+| `TP_CLOSE` -> `TP_STATUS CLOSED` | also done by a new `TP_OPEN`; a session start or end closes without a reply |
+
+**Parts.**
+
+- `StcTrackerFormat`: where the values are in `project.mt`, `pattern_NN.mtp` and the `.pti` instrument files (byte
+  offsets of the stock structures as the ARM compiler lays them out), the file versions we read, and the
+  conversions. `app/ProjectImport.cpp` checks every offset and enum number against `mtStructs.h`, `mtSequencer.h`
+  and `fileManagerDefs.h` with `static_assert`, so a change of a stock structure fails the build.
+- `StcJson`: a JSON writer that keeps only a window of its output. A JSON item is generated again for every
+  slice; the same input gives the same bytes, so no RAM holds the text (`INFO` is about 12 KB).
+- `StcProjectReader`: the list, the opening and the items, on a `ProjectCard` (one file open at a time, read only,
+  one folder listing at a time). Its tables are `ProjectReaderState`, 2640 bytes.
+- `app/ProjectImport`: `SdProjectCard` (`Platform::getFileSystem()`: `openFile` / `seekFile` / `readFile`,
+  `nesDir_*` for folders), the state in the upper RAM block (`.stc_upper`), `reader.poll()` every main-loop pass.
+  A read goes on from where the file stands when it can. A stereo sample is read at two places in turn (its
+  left and its right half); seeking back and forth walks the file's cluster chain from the start each time, so on
+  a jump of more than 64 KB backwards the card opens the file a second time and each half has its own stream
+  (a 4 MB stereo sample took 28 s of emulated time before that and 9.7 s with it).
+
+**Files we read.** Project file versions 12 to 17 (17 is this source tree's; up to 15 a project has 8 tracks,
+16 and 17 add MIDI track names and synth parts); pattern file versions 4 to 6 with 8, 12 or 16
+tracks (6 has a velocity and a micro-move column per step, which are counted and left out); instrument files
+(`.pti`) of version 9 with the audio behind the 392-byte header: 16 bit, 44100 Hz, mono, or stereo as all left
+samples followed by all right samples (a Tracker+ / Mini file). A saved project names its instrument files
+`<n> <name>.pti`, the working copy `instrument_NN.pti`; instruments of the older `.mti` format and of other
+versions are listed as `kind: "unsupported"` with the reason. A pattern file of another version makes the open
+fail with `UNREADABLE`.
+
+**Opening** takes one file per main-loop pass, so the screens and the link keep running: the project file, one
+pass over `patterns/`, every pattern file (its length, its track count, which instruments and effect types its
+steps use), the song (a pattern it names without a file is listed too: the stock firmware plays it as an empty
+pattern), then the 48 instrument slots (the file header: play mode, name, where the audio is and how long).
+`TP_STATUS OPEN` follows. A project with 28 patterns and 33 instruments opens in about 80 passes. `TP_READ`s that
+arrive meanwhile wait (at most 8); once open, up to 4 are answered per pass, each when a whole `TP_DATA` frame fits
+the send buffer.
+
+**Items.** `PATTERN`: every pattern is given with the project's track count (the most tracks any pattern file
+has); the stock note number is the MIDI number already (note 60 plays a sample at its own pitch and goes out as
+MIDI note 60; the stock firmware prints it as C5, SuperTracker as C-4). Effect values are sent as the Tracker
+shows them (tempo doubled, panning -50..50, tune -24..24, slice from 1). `SAMPLE`: a 44-byte WAV header and the
+audio from the `.pti` file, a stereo file's two halves alternated. `INFO` and `INSTRUMENT`: JSON.
+
+**Values.** Volumes are indexes into the stock tables (`AudioEngine/ConstantValues/ampLogarythmicValues.h`, which
+`StcTrackerFormat.cpp` includes): instrument volume and the Volume effect through `ampLogValues` (50 = 0 dB, 100 =
++24 dB), track, dry mix and return levels through `mixAmpLogValues` (86 = 0 dB), sends through
+`sendsAmpLogValues`. Cutoff 0..1 is the stock filter's lookup, 20 Hz x 2^(i / 50) with i = cutoff x 477 cut to a
+whole number (up to 14.9 kHz). Envelope times are milliseconds in the file. LFO speeds and the delay's sync rate
+are indexes into the stock rate tables, which hold lengths in steps (a step is 15 / BPM seconds, so 4 rows per
+beat). Start, loop, end and slice points are 16-bit fractions of the sample.
+
+**Step effects** (`INFO.fx`, the table in `StcTrackerFormat.cpp`; `id` is the stock effect number). `persist`
+says what the stock sequencer does with an effect, as read in `source/mtSequencer.cpp` and
+`AudioEngine/mtAudioSequencer.cpp`, `mtAudioNoteOnHandle.cpp`:
+
+- Effects of the sample engine (volume, panning, tune, micro-tune, glide, position, slice, reverse, the filters,
+  the sends, overdrive, bit depth, the LFO rates): `"note"`. A step with a note calls `noteOn()`, which runs
+  `seqFx()` for both effect columns; each first ends the effect last set in its column, then applies the step's
+  own, also when that is none. A step without a note that has an effect changes the note that sounds, for that
+  column only. So an effect holds until the next note on the track, or until the same column gets another effect
+  or Off before that. While it holds, its value is used instead of the instrument's own setting.
+- Roll keeps repeating until the next note or another effect in its column: `"note"`.
+- Micro-move, chance, the random effects, gate length, the MIDI effects, break and Off: `"step"`.
+- Tempo is one value for the whole player and is dropped when the next pattern starts
+  (`switchRamPatternsNow()` -> `cancelFxes()`): `"track"`, reset `"pattern"`. Swing is only reset at stop:
+  `"track"`, reset `"never"`.
+
+Effect types the table does not know but the project's patterns use are added with `unit: "raw"`. Slide up / down,
+the two envelope effects and granular length exist in Tracker CE only and are sent as `raw` too.
+
+**RAM (Original Tracker).** The reader adds 2648 bytes to the upper block (the state) and 376 to the lower one
+(the card with the path of the open file, and the reader object): 87336 bytes stay between the end of `.bss` and
+the top of the stack for the heap and the stack (89984 in 0.1.8), 9592 are free in the lower block. Slices are built in `StcOut`'s send scratch
+(`tpDataBuffer()`), not in a buffer of their own. The largest stack frames are the list page (24 names and a long
+file name, about 1.1 KB) and a stereo sample slice (two half slices, about 1 KB).
+
+**Tests.** Native: `test_json.cpp`, `test_tracker_format.cpp` (the tables entry by entry against the stock
+header, the conversions, the step encoder, the layouts with the sizes of real files, the effect table),
+`test_project.cpp` (projects written into a temporary folder as the stock firmware stores them, read through the
+real link and model: list paging, the opening, every item in slices and at odd offsets, errors, a 16-track project
+with synth notes, the working copy). `controller/tools/tpdump.cpp` (`make -C controller/tests/native tpdump`)
+runs the same reader on a project folder of the computer and prints `INFO`, the first `INSTRUMENT` and the sizes
+of every item; we checked it against two real projects (tempo, pattern lengths, song order, instrument names,
+sample sizes).
+
+Emulator (the Original Tracker's, with a FAT32 card image; the test is not part of this repository): the 0.2.0
+image with a scripted host. The list, a project the test writes and a real project of 28 patterns and 33
+instruments (saved by a Tracker Mini: stereo samples), opened from `/Projects` and as `/Workspace`: `INFO`, every
+`INSTRUMENT`, every `PATTERN` and three `SAMPLE`s (196 KB stereo, 368 KB mono, 4 MB stereo) read with four reads
+in flight and compared byte for byte with what `tpdump --out` wrote on the computer; repeated and out-of-order
+slices; `TP_CLOSE`, `NOT_FOUND`, `NOT_OPEN`, a ninth read in flight; a key press, the screen and PING / PONG while
+reads run. Measured there in emulated time: the real project opens in 0.33 s; `INFO` 70 ms; 33 instruments 0.33 s;
+28 patterns (188 KB) 0.75 s; samples about 400 KB/s. The emulated card answers at once and the emulated USB has no
+host pacing, so a real card and a real host will be slower. On a real Original Tracker a 46 MB project came across in 86 s (about 0.5 MB per second).
+
+## Card files (`model/StcCardFiles`, `app/ProjectImport`)
+
+From firmware 0.2.0 (protocol 1.7, messages 127-130, cap `CARD_FILES`) the host can list the folders of the
+Tracker's SD card and read any file from it, so samples on the card can be loaded in SuperTracker (`CARD_FILES.md`
+in the SuperTracker repository, `docs/polyend/`). This part knows nothing of the stock firmware's files. Nothing is
+written to the card. Original Tracker only, with the same switch as the project import
+(`kDeviceHasProjectImport`); the Tracker+ and Mini builds do not set the cap, ignore the messages and do not link
+the code.
+
+| Message | Does |
+|---|---|
+| `CARD_DIR_REQ {req, start, path}` -> `CARD_DIR` | one page (at most 24 entries) of the folder: folders first, then files, each group sorted by name without regard to case; `total`, and per entry `flags` (DIR), `size`, `name` |
+| `CARD_READ {req, offset, path}` -> `CARD_DATA` | one slice (at most 1024 bytes) of the file at any offset, with the file size as `total` |
+
+`status` in both answers: `OK`, `NO_CARD`, `NOT_FOUND`, `WRONG_KIND` (a file where a folder was asked, or the
+reverse), `READ_ERROR`, `BAD_OFFSET` (at or past the end of a file that is not empty), `BUSY`.
+
+- **Paths** are absolute, `/` separated, at most 200 printable ASCII characters, without `.` or `..` parts, an empty
+  part or a `/` at the end (`/` alone is the root); anything else is `NOT_FOUND`.
+- **Listed** are all files and folders except names that start with `.`, names with a character outside
+  printable ASCII and names longer than 60 characters.
+- **A folder is never held in RAM.** A page is found by one pass over the folder that keeps the 24 smallest
+  entries after the last one sent, when the host asks on where the last message ended (the place is kept per
+  folder, by a CRC of its path); any other `start` takes as many passes as pages lie before it, and may return
+  fewer than 24 entries (the host asks on from there). A folder with thousands of entries costs time, not memory.
+- **Reading** keeps the file of the last `CARD_READ` open (a listing in between does not close it), so a file read
+  in order is opened once. The card object is an `SdProjectCard` of its own, next to the project reader's: an
+  open project keeps its file.
+- **Requests** wait in a queue of eight and are answered from `poll()` in the order asked, up to four per pass,
+  each when a whole answer fits the send buffer; a ninth is dropped. One path is kept for the queue: a request
+  for another path while requests wait is answered `BUSY` at once. Everything is answered `BUSY` while a firmware
+  file transfer runs, a project is being opened or project reads wait. A session start or end forgets the open
+  file and the queue.
+
+**RAM (Original Tracker).** 544 bytes in the upper block (`CardFilesState`: the queue, its path, the open file's
+path, the list place) and 376 in the lower one (the second card object and the handler). With the project import:
+86792 bytes stay between the end of `.bss` and the top of the stack (89984 in 0.1.8), 9216 are free in the lower
+block. A list page is built on the stack (24 entries of 66 bytes and a long file name: about 1.9 KB).
+
+**With the project import.** Both features, a firmware transfer and the ordinary controller messages may be mixed
+in any order: every answer is built and queued in one go from the main loop, so frames never interleave. A slice
+is written straight into `StcOut`'s send scratch (`tpDataBuffer()` / `cardDataBuffer()`) and sent by the next
+call; `StcOut` counts a message sent in between (`scratchConflicts()`, always 0; the native tests abort on it).
+The native test `tp_card_firmware_and_controller_traffic_mixed` sends a random mix of all of it through a port
+that takes few bytes at a time and checks that the device's stream is frames only, in sequence, each slice with
+the bytes of its place.
+
+**Tests.** Native: `test_card.cpp` (order, pages, the filters, long names, a missing folder, a file as a folder
+and the reverse, reads in order with four in flight, repeated and out of order, `BAD_OFFSET`, a read error, no
+card, the queue, `BUSY`, a new session). Emulator (not part of this repository): a card image with nested folders,
+a folder of 70 entries, names with spaces, a 3 MB WAV and small files; the listings and every byte compared; a key
+press, the screen and PING / PONG during the 3 MB read; card reads and an open project in turn. Measured there: the
+3 MB file in 7.8 s of emulated time (395 KB/s; the emulated card and USB do not wait, a real card and host will be
+slower), 70 entries listed in 30 ms. On a real Original Tracker a 1.3 MB file was copied in 2.5 s. Not tested: folders with thousands of entries.
 
 ## Host link (`app/Host.h`, `app/HostLinkGlue.{h,cpp}`)
 

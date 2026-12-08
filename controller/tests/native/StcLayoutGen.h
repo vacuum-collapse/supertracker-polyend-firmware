@@ -19,6 +19,7 @@ static const LField kStruct_Slot[] = {{"kind", "u8"}, {"flags", "u8"}, {"span", 
 static const LField kStruct_ListItem[] = {{"flags", "u8"}, {"text", "str"}, {"right", "str"}};
 static const LField kStruct_Marker[] = {{"kind", "u8"}, {"pos", "u32"}};
 static const LField kStruct_DialogButton[] = {{"slot", "u8"}, {"label", "str"}};
+static const LField kStruct_CardEntry[] = {{"flags", "u8"}, {"size", "u32"}, {"name", "str"}};
 static const LStruct kStructs[] = {
     {"TrackEntry", kStruct_TrackEntry, 4},
     {"InstrumentEntry", kStruct_InstrumentEntry, 3},
@@ -29,8 +30,9 @@ static const LStruct kStructs[] = {
     {"ListItem", kStruct_ListItem, 3},
     {"Marker", kStruct_Marker, 2},
     {"DialogButton", kStruct_DialogButton, 2},
+    {"CardEntry", kStruct_CardEntry, 3},
 };
-static const int kStructCount = 9;
+static const int kStructCount = 10;
 
 static const LField kMsg_HELLO[] = {{"protoMajor", "u8"}, {"protoMinor", "u8"}, {"hostName", "str"}, {"hostVersion", "str"}};
 static const LField kMsg_HELLO_ACK[] = {{"protoMajor", "u8"}, {"protoMinor", "u8"}, {"caps", "u32"}, {"maxPayload", "u16"}, {"serial", "u32"}, {"fwVersion", "str"}, {"buildId", "str"}};
@@ -101,6 +103,16 @@ static const LField kMsg_FILE_BEGIN[] = {{"kind", "u8"}, {"size", "u32"}, {"crc3
 static const LField kMsg_FILE_DATA[] = {{"offset", "u32"}, {"data", "bytes"}};
 static const LField kMsg_FILE_END[] = {{"action", "u8"}};
 static const LField kMsg_FILE_STATUS[] = {{"state", "u8"}, {"error", "u8"}, {"received", "u32"}};
+static const LField kMsg_TP_LIST_REQ[] = {{"start", "u16"}};
+static const LField kMsg_TP_LIST[] = {{"start", "u16"}, {"total", "u16"}, {"flags", "u8"}, {"names", "str[]"}};
+static const LField kMsg_TP_OPEN[] = {{"name", "str"}};
+static const LField kMsg_TP_STATUS[] = {{"state", "u8"}, {"error", "u8"}, {"detail", "u16"}};
+static const LField kMsg_TP_READ[] = {{"req", "u16"}, {"kind", "u8"}, {"index", "u16"}, {"offset", "u32"}};
+static const LField kMsg_TP_DATA[] = {{"req", "u16"}, {"kind", "u8"}, {"index", "u16"}, {"offset", "u32"}, {"total", "u32"}, {"status", "u8"}, {"data", "bytes"}};
+static const LField kMsg_CARD_DIR_REQ[] = {{"req", "u16"}, {"start", "u16"}, {"path", "str"}};
+static const LField kMsg_CARD_DIR[] = {{"req", "u16"}, {"start", "u16"}, {"total", "u16"}, {"status", "u8"}, {"entries", "CardEntry[]"}};
+static const LField kMsg_CARD_READ[] = {{"req", "u16"}, {"offset", "u32"}, {"path", "str"}};
+static const LField kMsg_CARD_DATA[] = {{"req", "u16"}, {"offset", "u32"}, {"total", "u32"}, {"status", "u8"}, {"data", "bytes"}};
 static const LMsg kMsgs[] = {
     {1, "HELLO", "h2d", kMsg_HELLO, 4},
     {2, "HELLO_ACK", "d2h", kMsg_HELLO_ACK, 7},
@@ -173,8 +185,19 @@ static const LMsg kMsgs[] = {
     {114, "FILE_END", "h2d", kMsg_FILE_END, 1},
     {115, "FILE_ABORT", "h2d", nullptr, 0},
     {116, "FILE_STATUS", "d2h", kMsg_FILE_STATUS, 3},
+    {120, "TP_LIST_REQ", "h2d", kMsg_TP_LIST_REQ, 1},
+    {121, "TP_LIST", "d2h", kMsg_TP_LIST, 4},
+    {122, "TP_OPEN", "h2d", kMsg_TP_OPEN, 1},
+    {123, "TP_STATUS", "d2h", kMsg_TP_STATUS, 3},
+    {124, "TP_READ", "h2d", kMsg_TP_READ, 4},
+    {125, "TP_DATA", "d2h", kMsg_TP_DATA, 7},
+    {126, "TP_CLOSE", "h2d", nullptr, 0},
+    {127, "CARD_DIR_REQ", "h2d", kMsg_CARD_DIR_REQ, 3},
+    {128, "CARD_DIR", "d2h", kMsg_CARD_DIR, 5},
+    {129, "CARD_READ", "h2d", kMsg_CARD_READ, 3},
+    {130, "CARD_DATA", "d2h", kMsg_CARD_DATA, 5},
 };
-static const int kMsgCount = 71;
+static const int kMsgCount = 82;
 
 static const LEnumMember kEnumMembers[] = {
     {"Screen", "STANDBY", 0},
@@ -241,6 +264,8 @@ static const LEnumMember kEnumMembers[] = {
     {"Caps", "DISPLAY", 8},
     {"Caps", "SD", 16},
     {"Caps", "DIN_MIDI", 32},
+    {"Caps", "PROJECT_IMPORT", 64},
+    {"Caps", "CARD_FILES", 128},
     {"ErrorCode", "CRC", 1},
     {"ErrorCode", "FRAMING", 2},
     {"ErrorCode", "SEQUENCE", 3},
@@ -465,6 +490,33 @@ static const LEnumMember kEnumMembers[] = {
     {"FileError", "TOO_LARGE", 6},
     {"FileError", "SEQUENCE", 7},
     {"FileError", "NOT_FIRMWARE", 8},
+    {"ImportListFlags", "WORKSPACE", 1},
+    {"ImportListFlags", "NO_CARD", 2},
+    {"ImportState", "CLOSED", 0},
+    {"ImportState", "OPEN", 1},
+    {"ImportState", "ERROR", 2},
+    {"ImportError", "NONE", 0},
+    {"ImportError", "NO_CARD", 1},
+    {"ImportError", "NOT_FOUND", 2},
+    {"ImportError", "UNREADABLE", 3},
+    {"ImportError", "BUSY", 4},
+    {"ImportKind", "INFO", 1},
+    {"ImportKind", "PATTERN", 2},
+    {"ImportKind", "INSTRUMENT", 3},
+    {"ImportKind", "SAMPLE", 4},
+    {"ImportReadStatus", "OK", 0},
+    {"ImportReadStatus", "NOT_OPEN", 1},
+    {"ImportReadStatus", "NO_SUCH_ITEM", 2},
+    {"ImportReadStatus", "READ_ERROR", 3},
+    {"ImportReadStatus", "BAD_OFFSET", 4},
+    {"CardEntryFlags", "DIR", 1},
+    {"CardStatus", "OK", 0},
+    {"CardStatus", "NO_CARD", 1},
+    {"CardStatus", "NOT_FOUND", 2},
+    {"CardStatus", "WRONG_KIND", 3},
+    {"CardStatus", "READ_ERROR", 4},
+    {"CardStatus", "BAD_OFFSET", 5},
+    {"CardStatus", "BUSY", 6},
     {"MeterSource", "NONE", 65535},
     {"MeterSource", "MASTER_LEFT", 65520},
     {"MeterSource", "MASTER_RIGHT", 65521},
@@ -486,7 +538,7 @@ static const LEnumMember kEnumMembers[] = {
     {"DialogKind", "INFO", 1},
     {"DialogKind", "PROGRESS", 2},
 };
-static const int kEnumMemberCount = 308;
+static const int kEnumMemberCount = 337;
 
 static const uint32_t kLimitMaxPayload = 2048;
 

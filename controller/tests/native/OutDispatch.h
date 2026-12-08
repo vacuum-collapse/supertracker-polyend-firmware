@@ -2,9 +2,12 @@
 // flattened value list the generic encoder takes). Used by the builder tests and the golden-frame test.
 #pragma once
 
+#include <cstdio>
+#include <cstring>
 #include <vector>
 
 #include "TestSupport.h"
+#include "model/StcCardFiles.h"
 #include "model/StcOut.h"
 
 namespace stctest {
@@ -224,6 +227,50 @@ inline int callBuilder(stc::StcOut& o, stc::StcLink& link, uint8_t id, const Val
         auto st = static_cast<FileState>(u8());
         auto e = static_cast<FileError>(u8());
         return o.sendFileStatus(st, e, u32());
+    }
+    case Msg::TP_LIST: {
+        uint16_t start = u16(), total = u16();
+        uint8_t flags = u8();
+        uint8_t count = u8();
+        static char names[64][33];
+        for (uint8_t i = 0; i < count && i < 64; ++i) std::snprintf(names[i], sizeof names[i], "%s", s().c_str());
+        return o.sendTpList(start, total, flags, names, count);
+    }
+    case Msg::TP_STATUS: {
+        auto st = static_cast<ImportState>(u8());
+        auto e = static_cast<ImportError>(u8());
+        return o.sendTpStatus(st, e, u16());
+    }
+    case Msg::TP_DATA: {
+        uint16_t req = u16();
+        uint8_t kind = u8();
+        uint16_t index = u16();
+        uint32_t offset = u32(), total = u32();
+        auto st = static_cast<ImportReadStatus>(u8());
+        Bytes data = k < v.size() ? v[k++].b : Bytes();
+        if (data.size() > StcOut::kTpDataMax) return 0;
+        if (!data.empty()) std::memcpy(o.tpDataBuffer(), data.data(), data.size());
+        return o.sendTpData(req, kind, index, offset, total, st, data.size());
+    }
+    case Msg::CARD_DIR: {
+        uint16_t req = u16(), start = u16(), total = u16();
+        auto st = static_cast<CardStatus>(u8());
+        uint8_t count = u8();
+        static CardEntryOut entries[64];
+        for (uint8_t i = 0; i < count && i < 64; ++i) {
+            entries[i].flags = u8();
+            entries[i].size = u32();
+            std::snprintf(entries[i].name, sizeof entries[i].name, "%s", s().c_str());
+        }
+        return o.sendCardDir(req, start, total, st, entries, count);
+    }
+    case Msg::CARD_DATA: {
+        uint16_t req = u16();
+        uint32_t offset = u32(), total = u32();
+        auto st = static_cast<CardStatus>(u8());
+        Bytes data = k < v.size() ? v[k++].b : Bytes();
+        if (!data.empty()) std::memcpy(o.cardDataBuffer(), data.data(), data.size());
+        return o.sendCardData(req, offset, total, st, data.size());
     }
     default: return kNotABuilder;
     }

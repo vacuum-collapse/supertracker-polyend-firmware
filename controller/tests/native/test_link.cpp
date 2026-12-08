@@ -324,10 +324,10 @@ TEST(session_hello_ack) {
     CHECK_EQ(f[0].seq, 1);
 }
 
-TEST(session_host_minor_0_to_6_accepted) {
-    // protocol 1.6 (VIEW_OVERVIEW / PATTERN_NOTES): a host speaking 1.0 .. 1.6 is accepted, only the major must match
-    CHECK_EQ(kProtoMinor, 6);
-    for (uint8_t minor = 0; minor <= 6; ++minor) {
+TEST(session_host_minor_0_to_7_accepted) {
+    // protocol 1.7 (project import, TP_*): a host speaking 1.0 .. 1.7 is accepted, only the major must match
+    CHECK_EQ(kProtoMinor, 7);
+    for (uint8_t minor = 0; minor <= 7; ++minor) {
         LinkRig r;
         r.frame(1, enc("HELLO", {I(1), I(minor), S("SuperTracker"), S("2.0")}), 0x55);
         r.poll();
@@ -336,7 +336,7 @@ TEST(session_host_minor_0_to_6_accepted) {
         CHECK_EQ(r.link.hostProtoMinor(), minor);
         auto f = r.take();
         CHECK_EQ(Host::count(f, Msg::HELLO_ACK), 1);
-        CHECK_EQ(Host::only(f, Msg::HELLO_ACK).payload[1], 6);
+        CHECK_EQ(Host::only(f, Msg::HELLO_ACK).payload[1], 7);
     }
 }
 

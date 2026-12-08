@@ -129,7 +129,10 @@ static int usbWriteAvailable(void* ctx)
 }
 
 // The Tracker Mini has no pads; its value keys stand in for the jog wheel (model/StcMiniKeys.h).
-static constexpr uint32_t kBaseCaps = (kDeviceHasPads ? (Caps::PADS | Caps::LEDS) : 0) | Caps::JOG | Caps::DISPLAY_;
+// PROJECT_IMPORT and CARD_FILES (protocol 1.7): the device reads stock projects, and lists and reads any file,
+// from its card (app/ProjectImport.cpp); the Original Tracker only.
+static constexpr uint32_t kBaseCaps = (kDeviceHasPads ? (Caps::PADS | Caps::LEDS) : 0) | Caps::JOG | Caps::DISPLAY_ |
+                                      (kDeviceHasProjectImport ? (Caps::PROJECT_IMPORT | Caps::CARD_FILES) : 0);
 
 static uint32_t currentCaps(Platform* platform)
 {

@@ -6,6 +6,8 @@
 #   make -C controller/tests/native cross      # every library .cpp with the firmware compiler and flags
 #   make -C controller/tests/native sizes      # sizeof of the main objects on the target
 #   make -C controller/tests/native test ARGS=pattern   # run only tests whose name contains "pattern"
+#   make -C controller/tests/native tpdump     # build/stc-native/tpdump <project folder>: the project reader on a
+#                                              # real project (controller/tools/tpdump.cpp)
 #
 # Variables: GOLDEN (golden frames, default controller/protocol/golden-frames.json), TOOLCHAIN (prefix of the ARM
 # compiler, default <repo>/agt/10.3/bin/arm-none-eabi- when present, else arm-none-eabi- on the PATH) or ARMCXX
@@ -38,13 +40,16 @@ TEST_SRC := $(filter-out $(HERE)/sizes.cpp,$(TEST_SRC))
 HDRS     := $(wildcard $(CTRL)/link/*.h) $(wildcard $(CTRL)/model/*.h) $(wildcard $(HERE)/*.h)
 
 WARN     := -Wall -Wextra -Wpedantic -Wshadow -Werror
-CXXFLAGS := -std=c++20 -g $(WARN) -I$(CTRL) -I$(HERE) -I$(BUILD)
+# the project import reads the stock volume tables (core/AudioEngine/ConstantValues/ampLogarythmicValues.h)
+STOCKINC := -I$(ROOT)/core/AudioEngine/ConstantValues
+# STC_ASSERTS: StcOut aborts when a message is sent while the send scratch holds a slice for another one
+CXXFLAGS := -std=c++20 -g $(WARN) -DSTC_ASSERTS -I$(CTRL) -I$(HERE) -I$(BUILD) $(STOCKINC)
 ASANFLAGS := -O1 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
 
 ARMFLAGS := -std=gnu++20 -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -O2 -fno-rtti \
-            -fno-exceptions -ffunction-sections -fdata-sections -Wall -Wextra -specs=nano.specs -I$(CTRL)
+            -fno-exceptions -ffunction-sections -fdata-sections -Wall -Wextra -specs=nano.specs -I$(CTRL) $(STOCKINC)
 
-.PHONY: all test asan cross sizes gen-check protocol-check golden clean FORCE
+.PHONY: all test asan cross sizes gen-check protocol-check golden clean tpdump FORCE
 
 all: gen-check protocol-check test asan cross sizes
 
@@ -67,6 +72,12 @@ $(BUILD)/stc_tests: $(LIB_SRC) $(TEST_SRC) $(HDRS) $(BUILD)/golden_gen.h | $(BUI
 
 $(BUILD)/stc_tests_asan: $(LIB_SRC) $(TEST_SRC) $(HDRS) $(BUILD)/golden_gen.h | $(BUILD)
 	$(CXX) $(CXXFLAGS) $(ASANFLAGS) $(LIB_SRC) $(TEST_SRC) -o $@
+
+# controller/tools/tpdump.cpp: the project reader run on a project folder of this computer
+$(BUILD)/tpdump: $(ROOT)/controller/tools/tpdump.cpp $(LIB_SRC) $(HDRS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -O1 $(ROOT)/controller/tools/tpdump.cpp $(LIB_SRC) -o $@
+
+tpdump: $(BUILD)/tpdump
 
 test: $(BUILD)/stc_tests
 	$(BUILD)/stc_tests $(ARGS)

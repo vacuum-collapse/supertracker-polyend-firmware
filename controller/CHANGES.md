@@ -21,8 +21,8 @@ are unchanged. Everything not listed here is Tracker CE as published by Polyend.
 | `core/controller/` | the controller firmware: application, host link, model, screens, widgets |
 | `controller/protocol/` | `protocol.json` (wire format), `golden-frames.json` (test frames), `check_sync.py`; the two JSON files are copies of the fork author's files in the SuperTracker repository |
 | `controller/tests/native/` | tests of the link and model code that run on the computer |
-| `controller/tools/` | `gen_protocol.py` (generates `core/controller/link/StcProtocolGen.h`), `check_ram_boundary.py` (link-time check) |
-| `controller/CHANGES.md`, `controller/RELEASE_NOTES_0.1.7.md`, `controller/RELEASE_NOTES_0.1.8.md` | this notice, release notes |
+| `controller/tools/` | `gen_protocol.py` (generates `core/controller/link/StcProtocolGen.h`), `check_ram_boundary.py` (link-time check), `tpdump.cpp` (the project reader of controller firmware 0.2.0 run on a project folder of the computer) |
+| `controller/CHANGES.md`, `controller/RELEASE_NOTES_0.1.7.md`, `controller/RELEASE_NOTES_0.1.8.md`, `controller/RELEASE_NOTES_0.2.0.md` | this notice, release notes |
 | `platforms/mk66/source/HostSerialImpl.{h,cpp}` | the USB serial port to the host |
 | `platforms/mk66/source/ControllerStoreImpl.{h,cpp}` | controller settings in the EEPROM (from byte 512; the stock bytes are not written) |
 | `platforms/mk66/3rdparty/teensy_core/mk66fx1m0_controller.ld` | linker script of the controller build: a modified copy of `mk66fx1m0.ld` in the same directory (Teensy core, PJRC, MIT-style licence, header kept) |
@@ -49,12 +49,19 @@ builds (`make original`, `make plus`, `make mini`) compile the same code as befo
 | `core/libs/NewDisplay/songPlayerControl.h` | drawing helpers `protected` instead of `private` (all builds; used by the controller's `StcSongPlayer`); line endings changed from CRLF to LF |
 | `platforms/mk66/source/PlatformImpl.h`, `PlatformImpl.cpp` | the host serial port and the controller settings store |
 | `platforms/mk66/source/EncoderImpl.cpp` | the jog wheel is polled every 10 ms |
+| `platforms/mk66/3rdparty/teensy_core/usb_serial.h` | `Serial`'s write functions drop their data (controller firmware 0.2.0): the USB serial port carries the host link's frames only, so debug text of the SD layer and of drivers cannot land in them |
 | `platforms/mk66/source/hardware.cpp` | no audio start-up: the output amplifier stays disabled, no I2S/DMA, codec not initialised |
 | `platforms/imx/makefile` | `FLAVOUR=CONTROLLER`: own build directory, `-DCONTROLLER_FW`, `usb/virtual_com.c` left out, a map file, the libraries of `synth/lib` not linked |
 | `platforms/imx/source/PlatformImpl.h`, `PlatformImpl.cpp` | the host serial port and the controller settings store |
 | `platforms/imx/source/PlatformTrackerIMX.cpp` | USB functions of the controller (serial on; audio and storage off); no debug console on the USB serial port |
 | `platforms/imx/source/hardware.cpp` | no audio start-up: no I2S (SAI) / DMA, codec not initialised, the output amplifier stays disabled |
 | `platforms/imx/source/EncoderImpl.h` | the jog wheel is polled every 10 ms |
+
+Controller firmware 0.2.0 (project import) changes no Tracker CE file: it adds files in `core/controller/` and
+`controller/`. `core/controller/model/StcTrackerFormat.cpp` includes Tracker CE's
+`core/AudioEngine/ConstantValues/ampLogarythmicValues.h` (the volume tables) and repeats three small rate tables
+of `tempoSyncRateValues.h` and `libs/Audio/effect_shortDelay.cpp`; its effect table takes the effect numbers,
+letters and names from `core/source/mtSequencer.h` and `core/interface/core/interfaceDefs.h`.
 
 `core/libs/NewDisplay/tracker.cpp` and `trackerControl.h`, which controller firmware 0.1.5 to 0.1.7 modified for a
 16-track pattern view, are Tracker CE's files again from 0.1.8 on.
